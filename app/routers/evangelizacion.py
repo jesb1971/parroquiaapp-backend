@@ -63,6 +63,7 @@ FORMATOS_AUDIO = {
     ".mp3": "audio/mpeg",
     ".mpeg": "audio/mpeg",
     ".m4a": "audio/mp4",
+    ".mp4": "audio/mp4",
     ".aac": "audio/aac"
 }
 
@@ -77,6 +78,7 @@ TIPOS_AUDIO = {
         "video/mpeg"
     },
     ".m4a": {"audio/mp4", "audio/x-m4a"},
+    ".mp4": {"audio/mp4", "video/mp4"},
     ".aac": {"audio/aac", "audio/x-aac"}
 }
 
@@ -417,7 +419,7 @@ async def guardar_audio(audio: UploadFile):
                 and (datos[1] & 0xE0) == 0xE0
             )
         )
-    elif extension == ".m4a":
+    elif extension in {".m4a", ".mp4"}:
         valido = len(datos) >= 12 and datos[4:8] == b"ftyp"
     else:
         valido = (
