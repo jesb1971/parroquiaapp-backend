@@ -743,7 +743,8 @@ def enviar_notificacion_oracion(db: Session, notificacion_id: int):
         resultado = enviar_notificaciones_multiples(
             tokens,
             "Nueva oración del día",
-            oracion.titulo[:100]
+            oracion.titulo[:100],
+            destino="/oracion-del-dia"
         )
 
         if resultado["tokens_invalidos"]:
