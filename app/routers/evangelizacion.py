@@ -526,8 +526,10 @@ async def crear_publicacion(
 
         raise
 
+    estado = "programada" if programado_at is not None else "publicada"
+    
     return RedirectResponse(
-        url="/admin/evangelizacion",
+        url=f"/admin/evangelizacion?exito={estado}",
         status_code=303
     )
 
