@@ -200,7 +200,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const destinosPermitidos = [
                 "/",
-                "/oracion-del-dia"
+                "/oracion-del-dia",
+				"/evangelizacion",
+				"/reflexiones-publicas"
             ];
 
             if (destinosPermitidos.includes(destino)) {

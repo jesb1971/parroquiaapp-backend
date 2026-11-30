@@ -177,7 +177,8 @@ def enviar_notificacion_programada(db: Session, notificacion_id: int):
         resultado = enviar_notificaciones_multiples(
             tokens,
             "Nueva reflexión disponible",
-            publicacion.titulo[:100]
+            publicacion.titulo[:100],
+            destino="/evangelizacion"
         )
 
         if resultado["tokens_invalidos"]:
@@ -489,7 +490,8 @@ def enviar_notificacion_dominical(db: Session, notificacion_id: int):
         resultado = enviar_notificaciones_multiples(
             tokens,
             "Nueva reflexión dominical",
-            reflexion.titulo[:100]
+            reflexion.titulo[:100],
+            destino="/reflexiones-publicas"
         )
 
         if resultado["tokens_invalidos"]:
