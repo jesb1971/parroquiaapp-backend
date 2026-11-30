@@ -188,6 +188,27 @@ document.addEventListener("DOMContentLoaded", function () {
 
         }
     );
+    // =====================================
+    // ABRIR EL CONTENIDO DE LA NOTIFICACIÓN
+    // =====================================
+
+    PushNotifications.addListener(
+        "pushNotificationActionPerformed",
+        function (evento) {
+
+            const destino = evento.notification?.data?.destino;
+
+            const destinosPermitidos = [
+                "/",
+                "/oracion-del-dia"
+            ];
+
+            if (destinosPermitidos.includes(destino)) {
+                window.location.assign(destino);
+            }
+
+        }
+    );
 
     // =====================================
     // INICIAR PROCESO

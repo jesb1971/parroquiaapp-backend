@@ -8,6 +8,7 @@ from pathlib import Path
 
 import firebase_admin
 from firebase_admin import credentials
+from firebase_admin import messaging
 
 
 FIREBASE_CREDENTIALS_PATH = Path(
@@ -38,17 +39,16 @@ def inicializar_firebase():
 
     return firebase_admin.initialize_app(credencial)
 
+
 # =====================================
 # ENVIAR NOTIFICACIÓN A UN DISPOSITIVO
 # =====================================
 
-from firebase_admin import messaging
-
-
 def enviar_notificacion_dispositivo(
     token: str,
     titulo: str,
-    contenido: str
+    contenido: str,
+    destino: str = "/"
 ):
     """
     Envía una notificación a un dispositivo
@@ -62,6 +62,9 @@ def enviar_notificacion_dispositivo(
             title=titulo,
             body=contenido
         ),
+        data={
+            "destino": destino
+        },
         token=token
     )
 
@@ -75,7 +78,8 @@ def enviar_notificacion_dispositivo(
 def enviar_notificaciones_multiples(
     tokens: list[str],
     titulo: str,
-    contenido: str
+    contenido: str,
+    destino: str = "/"
 ):
     """
     Envía notificaciones a los dispositivos registrados.
@@ -100,7 +104,8 @@ def enviar_notificaciones_multiples(
             enviar_notificacion_dispositivo(
                 token,
                 titulo,
-                contenido
+                contenido,
+                destino=destino
             )
             enviados += 1
 

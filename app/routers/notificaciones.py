@@ -64,6 +64,11 @@ class NotificacionDatos(BaseModel):
         max_length=500
     )
 
+    destino: str = Field(
+        default="/",
+        max_length=200
+    )
+
     csrf_token: str = Field(min_length=1)
     csrf_firma: str = Field(min_length=1)
 
@@ -86,6 +91,7 @@ def comprobar_seguridad_envio(
     )
 
     return True
+
 
 # =====================================
 # VERIFICAR TOKEN FIREBASE APP CHECK
@@ -112,7 +118,6 @@ def verificar_app_check(request: Request):
         )
 
     return True
-
 
 
 # =====================================
@@ -195,6 +200,18 @@ def enviar_notificacion_admin(
 
     titulo = datos.titulo.strip()
     mensaje = datos.mensaje.strip()
+    destino = datos.destino.strip()
+
+    destinos_permitidos = {
+        "/",
+        "/oracion-del-dia"
+    }
+
+    if destino not in destinos_permitidos:
+        raise HTTPException(
+            status_code=400,
+            detail="Destino de notificación no permitido."
+        )
 
     if not titulo or not mensaje:
         raise HTTPException(
@@ -223,7 +240,8 @@ def enviar_notificacion_admin(
     resultado = enviar_notificaciones_multiples(
         tokens,
         titulo,
-        mensaje
+        mensaje,
+        destino=destino
     )
 
     if resultado["tokens_invalidos"]:
