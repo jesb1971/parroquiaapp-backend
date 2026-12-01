@@ -96,6 +96,14 @@ def obtener_liturgia(fecha: datetime, db: Session):
         models.FiestaParroquia.parroquia_id == PARROQUIA_ID
     ).first()
 
+    # Color especial de la Inmaculada Concepción en España
+    if fecha.month == 12 and fecha.day == 8:
+        return {
+            "tiempo": "solemnidad",
+            "color": "celeste",
+            "celebracion": fiesta.nombre if fiesta else "Inmaculada Concepción de la Virgen María"
+        }
+
     if fiesta:
         return {
             "tiempo": "calendario",
