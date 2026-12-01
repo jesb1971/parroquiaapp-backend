@@ -141,6 +141,7 @@ class Noticia(Base):
     contenido = Column(String, nullable=False)
     fecha = Column(DateTime)
     imagen = Column(String, nullable=True)  # 👈 NUEVO
+    es_permanente = Column(Boolean, default=False, nullable=False)
 
 # ─────────────────────────────────────────────
 # Módulo de evangelización

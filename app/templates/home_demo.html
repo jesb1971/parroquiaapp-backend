@@ -200,7 +200,7 @@
 
     </div>
 
-    <!-- CARRUSEL DE NOTICIAS Y AVISOS -->
+        <!-- CARRUSEL DE NOTICIAS, AVISOS Y PUBLICACIONES PERMANENTES -->
     {% if destacados %}
 
     <section class="mb-6" aria-label="Actualidad parroquial">
@@ -238,6 +238,10 @@
                     <span class="text-orange-700 text-xs font-bold uppercase">
                         📢 Aviso parroquial
                     </span>
+                    {% elif item.tipo == "permanente" %}
+                    <span class="text-green-700 text-xs font-bold uppercase">
+                        ℹ️ Información parroquial
+                    </span>
                     {% else %}
                     <span class="text-blue-700 text-xs font-bold uppercase">
                         📰 Noticia
@@ -252,12 +256,14 @@
                         {{ item.contenido | truncate(180, True, '...') }}
                     </p>
 
+                    {% if item.url %}
                     <a
                         href="{{ item.url }}"
                         class="inline-block bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 mt-auto self-start"
                     >
                         Leer más →
                     </a>
+                    {% endif %}
 
                 </div>
 

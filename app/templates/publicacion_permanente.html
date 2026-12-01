@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ publicacion.titulo }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 text-gray-800">
+
+    <main class="max-w-3xl mx-auto p-4">
+
+        <article class="bg-white rounded-xl shadow overflow-hidden">
+
+            {% if publicacion.imagen %}
+            <img src="{{ publicacion.imagen }}"
+                 alt="{{ publicacion.titulo }}"
+                 class="w-full max-h-96 object-contain">
+            {% endif %}
+
+            <div class="p-6">
+
+                <p class="text-green-700 text-sm font-bold uppercase mb-3">
+                    ℹ️ Información parroquial
+                </p>
+
+                <h1 class="text-2xl font-bold text-blue-800 mb-4">
+                    {{ publicacion.titulo }}
+                </h1>
+
+                <p class="whitespace-pre-wrap leading-relaxed">{{ publicacion.contenido }}</p>
+
+            </div>
+
+        </article>
+
+        <a href="/app"
+           class="block text-center bg-blue-700 text-white rounded-lg py-3 mt-4">
+            ← Volver al inicio
+        </a>
+
+    </main>
+
+</body>
+</html>

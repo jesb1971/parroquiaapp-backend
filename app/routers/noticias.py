@@ -112,11 +112,31 @@ async def guardar_imagen(imagen: UploadFile):
 
 
 # =====================================
-# LISTAR NOTICIAS
+# LISTAR NOTICIAS PÚBLICAS
 # =====================================
 
 @router.get("/")
 def listar_noticias(db: Session = Depends(get_db)):
+    return (
+        db.query(models.Noticia)
+        .filter(models.Noticia.es_permanente == False)
+        .order_by(
+            models.Noticia.fecha.desc(),
+            models.Noticia.id.desc()
+        )
+        .all()
+    )
+
+
+# =====================================
+# LISTAR PUBLICACIONES PARA ADMINISTRACIÓN
+# =====================================
+
+@router.get("/admin/todas")
+def listar_noticias_admin(
+    db: Session = Depends(get_db),
+    admin: bool = Depends(exigir_administrador)
+):
     return (
         db.query(models.Noticia)
         .order_by(
@@ -184,6 +204,7 @@ def crear_noticia_admin(
 async def publicar_noticia(
     titulo: str = Form(...),
     contenido: str = Form(...),
+    es_permanente: bool = Form(False),
     imagen_url: str = Form(""),
     imagen: UploadFile | None = File(None),
     db: Session = Depends(get_db),
@@ -201,7 +222,8 @@ async def publicar_noticia(
             titulo=titulo.strip(),
             contenido=contenido.strip(),
             fecha=datetime.utcnow(),
-            imagen=url_final
+            imagen=url_final,
+            es_permanente=es_permanente
         )
 
         db.add(noticia)
@@ -231,6 +253,7 @@ async def actualizar_noticia(
     noticia_id: int,
     titulo: str = Form(...),
     contenido: str = Form(...),
+    es_permanente: bool = Form(False),
     imagen_url: str = Form(""),
     imagen: UploadFile | None = File(None),
     db: Session = Depends(get_db),
@@ -250,6 +273,7 @@ async def actualizar_noticia(
 
         noticia.titulo = titulo.strip()
         noticia.contenido = contenido.strip()
+        noticia.es_permanente = es_permanente
 
         # Conservamos la fecha original de publicación
         db.commit()

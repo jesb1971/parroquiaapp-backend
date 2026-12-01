@@ -88,6 +88,17 @@ app.add_exception_handler(
 # Crear tablas automáticamente
 Base.metadata.create_all(bind=engine)
 
+# Migración del campo es_permanente
+from sqlalchemy import inspect, text
+
+with engine.begin() as conn:
+    columnas = inspect(conn).get_columns("noticias")
+
+    if "es_permanente" not in [c["name"] for c in columnas]:
+        conn.execute(text(
+            "ALTER TABLE noticias ADD COLUMN es_permanente BOOLEAN NOT NULL DEFAULT 0"
+        ))
+
 # =====================================
 # MIGRACIÓN: PROGRAMACIÓN DE ORACIONES
 # =====================================
@@ -295,17 +306,17 @@ def app_home(request: Request):
             nombre_color,
             "#D4AF37"
         )
-
         # =====================================
         # CONSULTAR NOTICIAS
         # =====================================
         noticias = (
             db.query(Noticia)
+            .filter(Noticia.es_permanente == False)
             .order_by(
                 Noticia.fecha.desc(),
                 Noticia.id.desc()
             )
-            .limit(5)
+            .limit(6)
             .all()
         )
 
@@ -318,7 +329,18 @@ def app_home(request: Request):
                 Aviso.publicado_at.desc(),
                 Aviso.id.desc()
             )
-            .limit(5)
+            .limit(6)
+            .all()
+        )
+
+        # =====================================
+        # PUBLICACIONES PERMANENTES
+        # =====================================
+        permanentes = (
+            db.query(Noticia)
+            .filter(Noticia.es_permanente == True)
+            .order_by(Noticia.id.asc())
+            .limit(3)
             .all()
         )
 
@@ -352,7 +374,17 @@ def app_home(request: Request):
             reverse=True
         )
 
-        destacados = destacados[:6]
+        destacados = destacados[:6 - len(permanentes)]
+
+        for publicacion in permanentes:
+            destacados.append({
+                "tipo": "permanente",
+                "titulo": publicacion.titulo,
+                "contenido": publicacion.contenido,
+                "fecha": publicacion.fecha,
+                "imagen": publicacion.imagen,
+                "url": f"/publicacion-permanente/{publicacion.id}"
+            })
 
         # =====================================
         # MOSTRAR PANTALLA PRINCIPAL
@@ -522,6 +554,37 @@ def vista_aviso(request: Request, aviso_id: int):
         }
     )
 
+
+# =====================================
+# DETALLE DE PUBLICACIÓN PERMANENTE
+# =====================================
+
+@app.get("/publicacion-permanente/{publicacion_id}", response_class=HTMLResponse)
+def vista_publicacion_permanente(request: Request, publicacion_id: int):
+
+    with SessionLocal() as db:
+        publicacion = (
+            db.query(Noticia)
+            .filter(
+                Noticia.id == publicacion_id,
+                Noticia.es_permanente == True
+            )
+            .first()
+        )
+
+        if publicacion is None:
+            return HTMLResponse(
+                "Publicación no encontrada.",
+                status_code=404
+            )
+
+        return templates.TemplateResponse(
+            "publicacion_permanente.html",
+            {
+                "request": request,
+                "publicacion": publicacion
+            }
+        )
 
 # =====================================
 # NOTICIAS PÚBLICAS

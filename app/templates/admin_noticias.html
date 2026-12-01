@@ -76,7 +76,22 @@
                               required></textarea>
                 </div>
 
-                <!-- IMAGEN ACTUAL -->
+                <!-- PUBLICACIÓN PERMANENTE -->
+                <div class="form-check mb-3">
+                    <input type="checkbox"
+                           id="esPermanente"
+                           class="form-check-input">
+
+                    <label for="esPermanente" class="form-check-label">
+                        Publicación permanente del carrusel
+                    </label>
+
+                    <div class="form-text">
+                        Aparecerá en el carrusel, pero no en el listado público de noticias.
+                    </div>
+                </div>
+				
+				<!-- IMAGEN ACTUAL -->
                 <div id="bloqueImagenActual" class="mb-3 d-none">
                     <label class="form-label">Imagen actual</label>
                     <div>
@@ -240,7 +255,7 @@ async function cargarNoticias() {
     const lista = document.getElementById("listaNoticias");
 
     try {
-        const res = await fetch(API_URL);
+        const res = await fetch("/noticias/admin/todas");
 
         if (!res.ok) {
             throw new Error("Error al cargar noticias");
@@ -296,6 +311,12 @@ async function cargarNoticias() {
             }
 
             informacion.appendChild(titulo);
+			if (noticia.es_permanente) {
+				const etiqueta = document.createElement("span");
+				etiqueta.className = "badge bg-success mb-2";
+				etiqueta.textContent = "Permanente del carrusel";
+				informacion.appendChild(etiqueta);
+			}
             informacion.appendChild(contenido);
             informacion.appendChild(fecha);
 
@@ -348,6 +369,7 @@ function iniciarEdicion(id) {
 
     tituloInput.value = noticia.titulo || "";
     contenidoInput.value = noticia.contenido || "";
+	document.getElementById("esPermanente").checked = noticia.es_permanente === true;
 
     imagenArchivo.value = "";
     limpiarPrevia();
@@ -418,6 +440,7 @@ formulario.addEventListener("submit", async function (evento) {
     const datos = new FormData();
     datos.append("titulo", titulo);
     datos.append("contenido", contenido);
+	datos.append("es_permanente", document.getElementById("esPermanente").checked);
     datos.append("imagen_url", imagenURL.value.trim());
 
     if (imagenArchivo.files.length > 0) {
