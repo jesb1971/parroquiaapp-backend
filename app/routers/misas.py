@@ -288,8 +288,6 @@ def listar_misas(db: Session = Depends(get_db)):
     # Fecha actual en Canarias
     ahora = datetime.now(ZoneInfo("Atlantic/Canary"))
 
-    # Mostrar todas las misas del día actual,
-    # además de las próximas celebraciones.
     inicio_hoy = datetime.combine(
         ahora.date(),
         time.min
@@ -307,20 +305,52 @@ def listar_misas(db: Session = Depends(get_db)):
 
         fecha_liturgica = misa.fecha
 
-        # Las misas vespertinas del sábado
-        # corresponden a la liturgia del domingo.
+        # Misas vespertinas del sábado
         if misa.fecha.weekday() == 5 and misa.fecha.hour >= 19:
             fecha_liturgica = misa.fecha + timedelta(days=1)
 
         lit = obtener_liturgia(fecha_liturgica, db)
 
-        # Color litúrgico
+        # Conservar el color litúrgico original
         misa.color = lit.get("color", "blanco")
-
-        # Celebración litúrgica
         celebracion = lit.get("celebracion", "")
 
-        # No modificar la descripción original
+        # Consultar celebraciones registradas
+        fiesta = db.query(models.FiestaParroquia).filter(
+            models.FiestaParroquia.fecha == misa.fecha.date(),
+            models.FiestaParroquia.parroquia_id == PARROQUIA_ID
+        ).first()
+
+        dia_semana = misa.fecha.weekday()
+        primer_viernes = (
+            dia_semana == 4
+            and 1 <= misa.fecha.day <= 7
+        )
+
+        tiempo = lit.get("tiempo")
+
+        # Aplicar las indicaciones del sacerdote
+        # sin sustituir celebraciones registradas
+        # ni descripciones editadas manualmente.
+        if not misa.es_manual and fiesta is None:
+
+            # Miércoles: San José, en Tiempo Ordinario
+            if dia_semana == 2 and tiempo == "ordinario":
+                celebracion = "Misa votiva de San José"
+
+            # Primer viernes: Sagrado Corazón
+            elif primer_viernes and (
+                tiempo == "ordinario"
+                or (
+                    tiempo == "adviento"
+                    and misa.fecha.day < 17
+                )
+            ):
+                celebracion = (
+                    "Misa votiva del Sagrado Corazón de Jesús"
+                )
+
+        # Mostrar la descripción sin modificarla en BD
         if celebracion:
             if misa.descripcion and misa.descripcion.strip():
                 if celebracion not in misa.descripcion:
