@@ -73,7 +73,6 @@ class UserHabito(Base):
     habito_id = Column(Integer, ForeignKey("habitos.id"))
     fecha = Column(DateTime, default=datetime.utcnow)
     completado = Column(Boolean, default=True)
-
 # ─────────────────────────────────────────────────────────────
 # Módulo de Misas (CORREGIDO)
 # ─────────────────────────────────────────────────────────────
@@ -86,6 +85,7 @@ class Misa(Base):
 
     descripcion = Column(String, nullable=True)
     es_manual = Column(Boolean, default=False)
+    ocultar_mensaje_votivo = Column(Boolean, default=False, nullable=False)
 
     parroquia_id = Column(Integer, nullable=False)
 

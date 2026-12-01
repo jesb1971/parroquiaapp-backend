@@ -285,13 +285,8 @@ def listar_misas(db: Session = Depends(get_db)):
     from datetime import datetime, time
     from zoneinfo import ZoneInfo
 
-    # Fecha actual en Canarias
     ahora = datetime.now(ZoneInfo("Atlantic/Canary"))
-
-    inicio_hoy = datetime.combine(
-        ahora.date(),
-        time.min
-    )
+    inicio_hoy = datetime.combine(ahora.date(), time.min)
 
     misas = db.query(models.Misa)\
         .filter(
@@ -305,52 +300,32 @@ def listar_misas(db: Session = Depends(get_db)):
 
         fecha_liturgica = misa.fecha
 
-        # Misas vespertinas del sábado
+        # Liturgia del domingo para las misas de víspera
         if misa.fecha.weekday() == 5 and misa.fecha.hour >= 19:
             fecha_liturgica = misa.fecha + timedelta(days=1)
 
         lit = obtener_liturgia(fecha_liturgica, db)
 
-        # Conservar el color litúrgico original
+        # Conservar el color y la celebración litúrgica
         misa.color = lit.get("color", "blanco")
         celebracion = lit.get("celebracion", "")
 
-        # Consultar celebraciones registradas
-        fiesta = db.query(models.FiestaParroquia).filter(
-            models.FiestaParroquia.fecha == misa.fecha.date(),
-            models.FiestaParroquia.parroquia_id == PARROQUIA_ID
-        ).first()
+        # Mensaje parroquial independiente
+        misa.mensaje_votivo = ""
 
-        dia_semana = misa.fecha.weekday()
-        primer_viernes = (
-            dia_semana == 4
-            and 1 <= misa.fecha.day <= 7
-        )
+        if not misa.ocultar_mensaje_votivo:
 
-        tiempo = lit.get("tiempo")
+            dia_semana = misa.fecha.weekday()
 
-        # Aplicar las indicaciones del sacerdote
-        # sin sustituir celebraciones registradas
-        # ni descripciones editadas manualmente.
-        if not misa.es_manual and fiesta is None:
+            if dia_semana == 2:
+                misa.mensaje_votivo = "Misa votiva de San José"
 
-            # Miércoles: San José, en Tiempo Ordinario
-            if dia_semana == 2 and tiempo == "ordinario":
-                celebracion = "Misa votiva de San José"
-
-            # Primer viernes: Sagrado Corazón
-            elif primer_viernes and (
-                tiempo == "ordinario"
-                or (
-                    tiempo == "adviento"
-                    and misa.fecha.day < 17
-                )
-            ):
-                celebracion = (
+            elif dia_semana == 4 and 1 <= misa.fecha.day <= 7:
+                misa.mensaje_votivo = (
                     "Misa votiva del Sagrado Corazón de Jesús"
                 )
 
-        # Mostrar la descripción sin modificarla en BD
+        # Mantener intacta la descripción original
         if celebracion:
             if misa.descripcion and misa.descripcion.strip():
                 if celebracion not in misa.descripcion:
@@ -410,6 +385,10 @@ def editar_misa(
         misa.descripcion = datos.descripcion
         misa.es_manual = True
 
+    # Guardar la excepción del mensaje votivo
+    if datos.ocultar_mensaje_votivo is not None:
+        misa.ocultar_mensaje_votivo = datos.ocultar_mensaje_votivo
+    
     db.commit()
     db.refresh(misa)
 

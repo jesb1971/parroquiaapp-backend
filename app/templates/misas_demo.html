@@ -103,9 +103,19 @@ Cerrar sesión
 </p>
 
 {% if partes|length > 1 %}
-<span class="badge bg-light text-dark d-inline-block text-wrap" style="max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;">
+<span class="badge bg-light text-dark d-inline-block text-wrap"
+      style="max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;">
 {{ partes[1].strip() }}
 </span>
+{% endif %}
+
+{% if misa.mensaje_votivo %}
+<div class="mt-2">
+    <span class="badge bg-primary text-wrap"
+          style="white-space:normal;text-align:left;">
+        {{ misa.mensaje_votivo }}
+    </span>
+</div>
 {% endif %}
 
 {% endif %}
@@ -122,6 +132,19 @@ value="{{ misa.descripcion_final }}">
 onclick="guardarMisa({{ misa.id }})">
 💾 Guardar cambios
 </button>
+
+<div class="form-check mb-2">
+    <input class="form-check-input"
+           type="checkbox"
+           id="ocultar-votivo-{{ misa.id }}"
+           {% if misa.ocultar_mensaje_votivo %}checked{% endif %}
+           onchange="guardarExcepcionVotiva({{ misa.id }})">
+
+    <label class="form-check-label"
+           for="ocultar-votivo-{{ misa.id }}">
+        Ocultar mensaje votivo
+    </label>
+</div>
 
 <div class="mb-2">
 
@@ -237,6 +260,36 @@ function editarMisaCompleta(id) {
         }
     });
 }
+
+// OCULTAR O MOSTRAR MENSAJE VOTIVO
+function guardarExcepcionVotiva(id) {
+
+    const checkbox = document.getElementById(`ocultar-votivo-${id}`);
+
+    fetch(`/misas/${id}`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            ocultar_mensaje_votivo: checkbox.checked
+        })
+    })
+    .then(res => {
+        if (res.ok) {
+            alert("Preferencia guardada correctamente");
+            location.reload();
+        } else {
+            alert("Error al guardar la preferencia");
+            checkbox.checked = !checkbox.checked;
+        }
+    })
+    .catch(() => {
+        alert("Error de conexión");
+        checkbox.checked = !checkbox.checked;
+    });
+}
+
 
 // ELIMINAR
 function eliminarMisa(id) {

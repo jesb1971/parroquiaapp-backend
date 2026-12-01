@@ -41,7 +41,8 @@ class MisaUpdate(BaseModel):
     descripcion: Optional[str] = None
     sacerdote: Optional[str] = None
     es_festiva: Optional[bool] = None
-    hora: str | None = None   # 🔥 ESTE ES EL QUE FALTA
+    hora: str | None = None
+    ocultar_mensaje_votivo: Optional[bool] = None
 
 from pydantic import BaseModel
 from datetime import datetime
