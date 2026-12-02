@@ -19,6 +19,17 @@
         white-space: pre-wrap;
     }
 </style>
+
+
+<!-- ESTILOS DEL EDITOR QUILL -->
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+
+<!-- BIBLIOTECA DEL EDITOR QUILL -->
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+
+<!-- PROTECCIÓN DEL CONTENIDO HTML -->
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+
 </head>
 
 <body class="bg-light">
@@ -50,10 +61,18 @@
             Descripción
         </label>
 
-        <textarea id="cuerpo"
-                  class="form-control mb-3"
-                  rows="8"
-                  placeholder="Escribe el contenido del aviso"></textarea>
+        
+		<!-- EDITOR DE TEXTO ENRIQUECIDO -->
+		<div class="mb-3">
+
+			<div id="editorAviso" style="min-height: 220px;"></div>
+
+			<!-- Conservamos el campo original para compatibilidad -->
+			<textarea id="cuerpo"
+				class="d-none"></textarea>
+
+		</div>
+
 
         <!-- PROGRAMACIÓN DEL AVISO -->
         <div class="mb-3">
@@ -113,6 +132,23 @@
 <script>
 const API_URL = "/avisos/";
 
+
+const editorAviso = new Quill("#editorAviso", {
+    theme: "snow",
+    placeholder: "Escribe el contenido del aviso...",
+    modules: {
+        toolbar: [
+            ["bold", "italic", "underline"],
+            [{ list: "ordered" }, { list: "bullet" }],
+            ["clean"]
+        ]
+    }
+});
+
+window.comprobarFormatoAviso = function () {
+    console.log(editorAviso.getSemanticHTML());
+};
+
 let avisosActuales = [];
 let avisoEnEdicion = null;
 let guardando = false;
@@ -170,11 +206,27 @@ async function cargarAvisos() {
             titulo.textContent = aviso.titulo;
 
             // DESCRIPCIÓN
-            const descripcion = document.createElement("p");
+            const descripcion = document.createElement("div");
             descripcion.className = "texto-aviso text-secondary mb-2";
-            descripcion.textContent = aviso.cuerpo;
-
             
+			const contenido = aviso.cuerpo || "";
+
+			if (contenido.includes("<") && contenido.includes(">")) {
+				if (typeof DOMPurify !== "undefined") {
+					descripcion.innerHTML = DOMPurify.sanitize(contenido, {
+						ALLOWED_TAGS: [
+							"p", "br", "strong", "b", "em", "i",
+							"u", "ol", "ul", "li"
+						],
+						ALLOWED_ATTR: []
+					});
+			} else {
+				descripcion.textContent = contenido;
+			}
+		} else {
+			descripcion.textContent = contenido;
+		}
+
             // =====================================
             // FECHA Y ESTADO DE PUBLICACIÓN
             // =====================================
@@ -287,7 +339,33 @@ function iniciarEdicion(id) {
     avisoEnEdicion = id;
 
     tituloInput.value = aviso.titulo || "";
-    cuerpoInput.value = aviso.cuerpo || "";
+    
+    const contenidoOriginal = aviso.cuerpo || "";
+
+    editorAviso.setText("");
+
+    if (/<\/?[a-z][^>]*>/i.test(contenidoOriginal)) {
+        // Avisos con formato HTML.
+        const contenidoSeguro = typeof DOMPurify !== "undefined"
+            ? DOMPurify.sanitize(contenidoOriginal, {
+                ALLOWED_TAGS: [
+                    "p", "br", "strong", "b", "em", "i",
+                    "u", "ol", "ul", "li"
+                ],
+                ALLOWED_ATTR: []
+            })
+            : null;
+
+        if (contenidoSeguro !== null) {
+            editorAviso.clipboard.dangerouslyPasteHTML(contenidoSeguro);
+        } else {
+            editorAviso.setText(contenidoOriginal);
+        }
+    } else {
+        // Avisos antiguos: conservar texto y saltos de línea.
+        editorAviso.setText(contenidoOriginal);
+    }
+
 
     // RECUPERAR FECHA PROGRAMADA EN HORA DE CANARIAS
     const campoProgramacion = document.getElementById("programado_at");
@@ -338,7 +416,7 @@ function cancelarEdicion() {
     avisoEnEdicion = null;
 
     tituloInput.value = "";
-    cuerpoInput.value = "";
+    editorAviso.setText("");
     document.getElementById("programado_at").value = "";
 
     tituloFormulario.textContent = "Crear Aviso";
@@ -356,13 +434,13 @@ async function guardarAviso() {
     }
 
     const titulo = tituloInput.value.trim();
-    const cuerpo = cuerpoInput.value.trim();
+    const cuerpo = editorAviso.getSemanticHTML().trim();
     const fechaProgramada = document.getElementById("programado_at").value;
 
     // =====================================
     // VALIDAR CAMPOS OBLIGATORIOS
     // =====================================
-    if (!titulo || !cuerpo) {
+    if (!titulo || editorAviso.getText().trim().length === 0) {
         mostrarMensaje(
             "Debes completar el título y la descripción.",
             "warning"

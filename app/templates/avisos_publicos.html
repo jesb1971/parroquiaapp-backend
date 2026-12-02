@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -8,12 +7,29 @@
 
 <script src="https://cdn.tailwindcss.com"></script>
 
+<!-- PROTECCIÓN DEL CONTENIDO HTML DE LOS AVISOS -->
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+
 <style>
     .descripcion-aviso {
         white-space: pre-line;
         overflow-wrap: anywhere;
         line-height: 1.7;
     }
+	
+	.descripcion-aviso ol {
+    list-style-type: decimal;
+    padding-left: 1.5rem;
+	}
+	
+	.descripcion-aviso ul {
+    list-style-type: disc;
+    padding-left: 1.5rem;
+	}
+	
+	.descripcion-aviso li {
+    margin-bottom: 0.25rem;
+	}
 </style>
 </head>
 
@@ -93,11 +109,29 @@ async function cargarAvisos() {
             titulo.textContent = aviso.titulo || "Aviso parroquial";
 
             // DESCRIPCIÓN
-            const descripcion = document.createElement("p");
+            const descripcion = document.createElement("div");
             descripcion.className =
                 "descripcion-aviso text-gray-700 text-base";
 
-            descripcion.textContent = aviso.cuerpo || "";
+            
+			const contenido = aviso.cuerpo || "";
+
+			if (contenido.includes("<") && contenido.includes(">")) {
+				if (typeof DOMPurify !== "undefined") {
+					descripcion.innerHTML = DOMPurify.sanitize(contenido, {
+					ALLOWED_TAGS: [
+						"p", "br", "strong", "b", "em", "i",
+						"u", "ol", "ul", "li"
+					],
+					ALLOWED_ATTR: []
+				});
+				} else {
+				descripcion.textContent = contenido;
+				}
+			} else {
+				descripcion.textContent = contenido;
+			}
+
 
             // FECHA
             const fecha = document.createElement("p");
