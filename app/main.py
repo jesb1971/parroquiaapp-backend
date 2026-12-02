@@ -4,7 +4,7 @@ import os
 import shutil
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -321,10 +321,16 @@ def app_home(request: Request):
         )
 
         # =====================================
-        # CONSULTAR AVISOS
+        # CONSULTAR AVISOS PUBLICADOS
         # =====================================
+        instante = datetime.now(timezone.utc).replace(tzinfo=None)
+
         avisos = (
             db.query(Aviso)
+            .filter(
+                (Aviso.programado_at.is_(None)) |
+                (Aviso.programado_at <= instante)
+            )
             .order_by(
                 Aviso.publicado_at.desc(),
                 Aviso.id.desc()
@@ -332,6 +338,7 @@ def app_home(request: Request):
             .limit(6)
             .all()
         )
+
 
         # =====================================
         # PUBLICACIONES PERMANENTES

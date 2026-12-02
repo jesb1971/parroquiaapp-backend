@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -28,49 +27,69 @@
 
     <h2 class="mb-4 text-center">📢 Gestión de Avisos</h2>
 
-    <!-- FORMULARIO -->
-    <div class="card mb-4">
-        <div class="card-body">
+    
+<!-- FORMULARIO -->
+<div class="card mb-4">
+    <div class="card-body">
 
-            <h5 id="tituloFormulario">Crear Aviso</h5>
+        <h5 id="tituloFormulario">Crear Aviso</h5>
 
-            <div id="mensaje" class="alert d-none" role="alert"></div>
+        <div id="mensaje" class="alert d-none" role="alert"></div>
 
-            <label for="titulo" class="form-label mt-2">
-                Título
+        <label for="titulo" class="form-label mt-2">
+            Título
+        </label>
+
+        <input type="text"
+               id="titulo"
+               class="form-control mb-3"
+               maxlength="200"
+               placeholder="Título del aviso">
+
+        <label for="cuerpo" class="form-label">
+            Descripción
+        </label>
+
+        <textarea id="cuerpo"
+                  class="form-control mb-3"
+                  rows="8"
+                  placeholder="Escribe el contenido del aviso"></textarea>
+
+        <!-- PROGRAMACIÓN DEL AVISO -->
+        <div class="mb-3">
+
+            <label for="programado_at"
+                   class="form-label fw-semibold">
+                📅 Fecha y hora de publicación
             </label>
 
-            <input type="text"
-                   id="titulo"
-                   class="form-control mb-3"
-                   maxlength="200"
-                   placeholder="Título del aviso">
+            <input type="datetime-local"
+                   id="programado_at"
+                   class="form-control">
 
-            <label for="cuerpo" class="form-label">
-                Descripción
-            </label>
-
-            <textarea id="cuerpo"
-                      class="form-control mb-3"
-                      rows="8"
-                      placeholder="Escribe el contenido del aviso"></textarea>
-
-            <button id="botonGuardar"
-                    type="button"
-                    onclick="guardarAviso()"
-                    class="btn btn-primary w-100">
-                Crear Aviso
-            </button>
-
-            <button id="botonCancelar"
-                    type="button"
-                    onclick="cancelarEdicion()"
-                    class="btn btn-outline-secondary w-100 mt-2 d-none">
-                Cancelar edición
-            </button>
+            <div class="form-text">
+                Hora de Canarias. Si dejas este campo vacío,
+                el aviso se publicará inmediatamente.
+            </div>
 
         </div>
+
+        <button id="botonGuardar"
+                type="button"
+                onclick="guardarAviso()"
+                class="btn btn-primary w-100">
+            Crear Aviso
+        </button>
+
+        <button id="botonCancelar"
+                type="button"
+                onclick="cancelarEdicion()"
+                class="btn btn-outline-secondary w-100 mt-2 d-none">
+            Cancelar edición
+        </button>
+
     </div>
+</div>
 
     <!-- LISTADO -->
     <div class="card">
@@ -122,7 +141,7 @@ async function cargarAvisos() {
     const lista = document.getElementById("listaAvisos");
 
     try {
-        const res = await fetch(API_URL);
+        const res = await fetch("/avisos/admin/todos");
 
         if (!res.ok) {
             throw new Error("No se pudieron cargar los avisos");
@@ -155,17 +174,70 @@ async function cargarAvisos() {
             descripcion.className = "texto-aviso text-secondary mb-2";
             descripcion.textContent = aviso.cuerpo;
 
-            // FECHA
+            
+            // =====================================
+            // FECHA Y ESTADO DE PUBLICACIÓN
+            // =====================================
             const fecha = document.createElement("small");
             fecha.className = "text-muted d-block mb-3";
 
-            if (aviso.publicado_at) {
-                const fechaAviso = new Date(aviso.publicado_at);
+            const convertirFechaCanarias = valor => {
+                if (!valor) return null;
 
-                if (!Number.isNaN(fechaAviso.getTime())) {
-                    fecha.textContent = fechaAviso.toLocaleString("es-ES");
+                const fechaUTC = new Date(
+                    /(?:Z|[+-]\d{2}:\d{2})$/i.test(valor)
+                        ? valor
+                        : valor + "Z"
+                );
+
+                if (Number.isNaN(fechaUTC.getTime())) {
+                    return null;
                 }
+
+                return fechaUTC.toLocaleString("es-ES", {
+                    timeZone: "Atlantic/Canary",
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit"
+                });
+            };
+
+            const fechaProgramada = aviso.programado_at
+                ? new Date(
+                    /(?:Z|[+-]\d{2}:\d{2})$/i.test(aviso.programado_at)
+                        ? aviso.programado_at
+                        : aviso.programado_at + "Z"
+                )
+                : null;
+
+            const estaProgramado = (
+                fechaProgramada !== null &&
+                !Number.isNaN(fechaProgramada.getTime()) &&
+                fechaProgramada > new Date()
+            );
+
+            const estado = document.createElement("span");
+
+            if (estaProgramado) {
+                estado.className = "badge bg-warning text-dark d-block mb-2";
+                estado.textContent = "⏳ Programado";
+
+                fecha.textContent = "Publicación prevista: " +
+                    convertirFechaCanarias(aviso.programado_at) +
+                    " (hora de Canarias)";
+            } else {
+                estado.className = "badge bg-success d-block mb-2";
+                estado.textContent = "✓ Publicado";
+
+                fecha.textContent = "Publicado: " +
+                    (convertirFechaCanarias(aviso.publicado_at) || "Sin fecha") +
+                    " (hora de Canarias)";
             }
+
+            elemento.appendChild(estado);
+
 
             // BOTONES
             const controles = document.createElement("div");
@@ -201,6 +273,7 @@ async function cargarAvisos() {
 }
 
 
+
 function iniciarEdicion(id) {
     const aviso = avisosActuales.find(
         elemento => elemento.id === id
@@ -216,6 +289,37 @@ function iniciarEdicion(id) {
     tituloInput.value = aviso.titulo || "";
     cuerpoInput.value = aviso.cuerpo || "";
 
+    // RECUPERAR FECHA PROGRAMADA EN HORA DE CANARIAS
+    const campoProgramacion = document.getElementById("programado_at");
+    campoProgramacion.value = "";
+
+    if (aviso.programado_at) {
+        const fechaUTC = new Date(
+			/(?:Z|[+-]\d{2}:\d{2})$/i.test(aviso.programado_at)
+				? aviso.programado_at
+				: aviso.programado_at + "Z"
+		);
+
+        if (!Number.isNaN(fechaUTC.getTime())) {
+            const partes = new Intl.DateTimeFormat("en-GB", {
+                timeZone: "Atlantic/Canary",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                hourCycle: "h23"
+            }).formatToParts(fechaUTC);
+
+            const obtener = tipo =>
+                partes.find(parte => parte.type === tipo)?.value;
+
+            campoProgramacion.value =
+                `${obtener("year")}-${obtener("month")}-${obtener("day")}T` +
+                `${obtener("hour")}:${obtener("minute")}`;
+        }
+    }
+
     tituloFormulario.textContent = "Editar Aviso";
     botonGuardar.textContent = "Guardar cambios";
     botonCancelar.classList.remove("d-none");
@@ -230,12 +334,12 @@ function iniciarEdicion(id) {
     tituloInput.focus();
 }
 
-
 function cancelarEdicion() {
     avisoEnEdicion = null;
 
     tituloInput.value = "";
     cuerpoInput.value = "";
+    document.getElementById("programado_at").value = "";
 
     tituloFormulario.textContent = "Crear Aviso";
     botonGuardar.textContent = "Crear Aviso";
@@ -245,6 +349,7 @@ function cancelarEdicion() {
 }
 
 
+
 async function guardarAviso() {
     if (guardando) {
         return;
@@ -252,7 +357,11 @@ async function guardarAviso() {
 
     const titulo = tituloInput.value.trim();
     const cuerpo = cuerpoInput.value.trim();
+    const fechaProgramada = document.getElementById("programado_at").value;
 
+    // =====================================
+    // VALIDAR CAMPOS OBLIGATORIOS
+    // =====================================
     if (!titulo || !cuerpo) {
         mostrarMensaje(
             "Debes completar el título y la descripción.",
@@ -263,6 +372,116 @@ async function guardarAviso() {
 
     const editando = avisoEnEdicion !== null;
 
+    // =====================================
+    // OBTENER AVISO ORIGINAL
+    // =====================================
+    const avisoOriginal = editando
+        ? avisosActuales.find(
+            aviso => aviso.id === avisoEnEdicion
+        )
+        : null;
+
+    if (editando && !avisoOriginal) {
+        mostrarMensaje(
+            "No se encontró el aviso que deseas editar.",
+            "danger"
+        );
+        return;
+    }
+
+    // =====================================
+    // INTERPRETAR FECHAS UTC
+    // =====================================
+    const interpretarUTC = valor => {
+        if (!valor) {
+            return null;
+        }
+
+        const fecha = new Date(
+            /(?:Z|[+-]\d{2}:\d{2})$/i.test(valor)
+                ? valor
+                : valor + "Z"
+        );
+
+        return Number.isNaN(fecha.getTime())
+            ? null
+            : fecha;
+    };
+
+    const fechaOriginal = interpretarUTC(
+        avisoOriginal?.programado_at
+    );
+
+    if (
+        avisoOriginal?.programado_at &&
+        fechaOriginal === null
+    ) {
+        mostrarMensaje(
+            "No se pudo interpretar la fecha original del aviso.",
+            "danger"
+        );
+        return;
+    }
+
+    // =====================================
+    // COMPROBAR ESTADO DE PUBLICACIÓN
+    // =====================================
+    const avisoYaPublicado = avisoOriginal !== null && (
+        !avisoOriginal.programado_at ||
+        fechaOriginal <= new Date()
+    );
+
+    // =====================================
+    // PREPARAR FECHA DE PUBLICACIÓN
+    // =====================================
+    // Las fechas nuevas se envían en hora de Canarias.
+    // El backend realiza la conversión a UTC.
+    let programadoAt = fechaProgramada || null;
+
+    if (avisoYaPublicado) {
+
+        // Conservar exactamente la fecha original
+        // cuando se edita un aviso ya publicado.
+        programadoAt = fechaOriginal
+            ? fechaOriginal.toISOString()
+            : null;
+
+    } else if (
+        editando &&
+        fechaOriginal &&
+        fechaProgramada
+    ) {
+
+        // Recuperar la fecha original en hora de Canarias.
+        const partes = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Atlantic/Canary",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23"
+        }).formatToParts(fechaOriginal);
+
+        const obtener = tipo =>
+            partes.find(
+                parte => parte.type === tipo
+            )?.value;
+
+        const fechaOriginalCanarias =
+            `${obtener("year")}-${obtener("month")}-${obtener("day")}T` +
+            `${obtener("hour")}:${obtener("minute")}`;
+
+        // Si no se ha cambiado la fecha, conservar
+        // el instante original con precisión completa.
+        if (fechaProgramada === fechaOriginalCanarias) {
+            programadoAt = fechaOriginal.toISOString();
+        }
+    }
+
+    // =====================================
+    // PREPARAR PETICIÓN
+    // =====================================
     const url = editando
         ? API_URL + avisoEnEdicion
         : API_URL;
@@ -281,14 +500,30 @@ async function guardarAviso() {
             body: JSON.stringify({
                 titulo: titulo,
                 cuerpo: cuerpo,
+                programado_at: programadoAt,
                 parroquia_id: null
             })
         });
 
         if (!res.ok) {
-            throw new Error("Error al guardar el aviso");
+            let detalle = "Error al guardar el aviso.";
+
+            try {
+                const error = await res.json();
+
+                if (typeof error.detail === "string") {
+                    detalle = error.detail;
+                }
+            } catch (_) {
+                // Mantener el mensaje general.
+            }
+
+            throw new Error(detalle);
         }
 
+        // =====================================
+        // ACTUALIZAR INTERFAZ
+        // =====================================
         cancelarEdicion();
 
         await cargarAvisos();
@@ -296,7 +531,9 @@ async function guardarAviso() {
         mostrarMensaje(
             editando
                 ? "Aviso actualizado correctamente."
-                : "Aviso creado correctamente.",
+                : programadoAt
+                    ? "Aviso programado correctamente."
+                    : "Aviso publicado correctamente.",
             "success"
         );
 
@@ -304,7 +541,7 @@ async function guardarAviso() {
         console.error(error);
 
         mostrarMensaje(
-            "No se pudo guardar el aviso.",
+            error.message || "No se pudo guardar el aviso.",
             "danger"
         );
 

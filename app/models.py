@@ -371,6 +371,59 @@ class NotificacionReflexionDominical(Base):
     )
 
     ultimo_error = Column(Text)
+    
+
+# =====================================
+# NOTIFICACIONES PROGRAMADAS DE AVISOS
+# =====================================
+
+class NotificacionAviso(Base):
+    __tablename__ = "notificaciones_avisos"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    aviso_id = Column(
+        Integer,
+        ForeignKey("avisos.id"),
+        unique=True,
+        nullable=False
+    )
+
+    programado_at = Column(
+        DateTime,
+        nullable=False
+    )
+
+    estado = Column(
+        String(20),
+        nullable=False,
+        default="pendiente"
+    )
+
+    intentos = Column(
+        Integer,
+        nullable=False,
+        default=0
+    )
+
+    iniciado_at = Column(DateTime)
+
+    enviado_at = Column(DateTime)
+
+    enviados = Column(
+        Integer,
+        nullable=False,
+        default=0
+    )
+
+    fallidos = Column(
+        Integer,
+        nullable=False,
+        default=0
+    )
+
+    ultimo_error = Column(Text)
+
 
 # =====================================
 # NOTIFICACIONES DE ORACIÓN DEL DÍA

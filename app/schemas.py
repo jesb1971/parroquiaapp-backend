@@ -72,6 +72,7 @@ class AvisoOut(BaseModel):
     titulo: str
     cuerpo: str
     publicado_at: datetime
+    programado_at: Optional[datetime] = None
     parroquia_id: Optional[int] = None
 
     class Config:
@@ -81,6 +82,7 @@ class AvisoOut(BaseModel):
 class AvisoCreate(BaseModel):
     titulo: str
     cuerpo: str
+    programado_at: Optional[datetime] = None
     parroquia_id: Optional[int] = None
     
     

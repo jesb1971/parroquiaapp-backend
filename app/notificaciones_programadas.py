@@ -321,6 +321,11 @@ async def ejecutar_notificaciones_periodicamente():
             await asyncio.to_thread(
                 procesar_notificaciones_oraciones
             )
+            
+            await asyncio.to_thread(
+                procesar_notificaciones_avisos
+            )
+
 
         except asyncio.CancelledError:
             raise
@@ -810,6 +815,314 @@ def procesar_notificaciones_oraciones():
         logger.exception(
             "Error al procesar notificaciones de Oración del Día."
         )
+        raise
+
+    finally:
+        db.close()
+        
+
+# =====================================
+# AVISOS
+# BUSCAR NOTIFICACIONES PENDIENTES
+# =====================================
+
+def obtener_notificaciones_avisos_pendientes(db: Session):
+    """
+    Busca las notificaciones de avisos programados
+    cuya fecha y hora de publicación ya han llegado.
+    No realiza ningún envío.
+    """
+
+    instante = ahora_utc()
+
+    return (
+        db.query(models.NotificacionAviso)
+        .join(
+            models.Aviso,
+            models.NotificacionAviso.aviso_id == models.Aviso.id
+        )
+        .filter(
+            models.NotificacionAviso.estado == "pendiente",
+            models.NotificacionAviso.programado_at <= instante,
+            models.Aviso.programado_at <= instante
+        )
+        .order_by(
+            models.NotificacionAviso.programado_at.asc()
+        )
+        .all()
+    )
+    
+
+# =====================================
+# AVISOS
+# RESERVAR NOTIFICACIÓN
+# =====================================
+
+def reservar_notificacion_aviso(db: Session, notificacion_id: int):
+    """
+    Reserva una notificación pendiente de forma atómica.
+    Evita que dos procesos la envíen simultáneamente.
+    """
+
+    instante = ahora_utc()
+
+    actualizadas = (
+        db.query(models.NotificacionAviso)
+        .filter(
+            models.NotificacionAviso.id == notificacion_id,
+            models.NotificacionAviso.estado == "pendiente",
+            models.NotificacionAviso.programado_at <= instante
+        )
+        .update(
+            {
+                models.NotificacionAviso.estado: "procesando",
+                models.NotificacionAviso.iniciado_at: instante,
+                models.NotificacionAviso.intentos:
+                    models.NotificacionAviso.intentos + 1
+            },
+            synchronize_session=False
+        )
+    )
+
+    db.commit()
+
+    return actualizadas == 1
+
+
+# =====================================
+# AVISOS
+# REGISTRAR RESULTADO DEL ENVÍO
+# =====================================
+
+def registrar_resultado_aviso(
+    db: Session,
+    notificacion_id: int,
+    enviados: int,
+    fallidos: int,
+    error: str | None = None
+):
+    """
+    Registra el resultado del envío de una notificación.
+    No vuelve a enviar la notificación.
+    """
+
+    notificacion = (
+        db.query(models.NotificacionAviso)
+        .filter(
+            models.NotificacionAviso.id == notificacion_id,
+            models.NotificacionAviso.estado == "procesando"
+        )
+        .first()
+    )
+
+    if notificacion is None:
+        return False
+
+    notificacion.enviados = enviados
+    notificacion.fallidos = fallidos
+    notificacion.ultimo_error = error
+
+    notificacion.estado = (
+        "enviada"
+        if fallidos == 0 and error is None
+        else "parcial"
+    )
+
+    notificacion.enviado_at = ahora_utc()
+
+    db.commit()
+
+    return True
+
+
+# =====================================
+# AVISOS
+# ENVIAR NOTIFICACIÓN PROGRAMADA
+# =====================================
+
+def enviar_notificacion_aviso(db: Session, notificacion_id: int):
+    """
+    Envía una notificación de aviso previamente reservada.
+    Registra el resultado y desactiva los tokens inválidos.
+    """
+
+    notificacion = (
+        db.query(models.NotificacionAviso)
+        .filter(
+            models.NotificacionAviso.id == notificacion_id,
+            models.NotificacionAviso.estado == "procesando"
+        )
+        .first()
+    )
+
+    if notificacion is None:
+        return False
+
+    aviso = db.get(
+        models.Aviso,
+        notificacion.aviso_id
+    )
+
+    if aviso is None:
+        registrar_resultado_aviso(
+            db, notificacion_id, 0, 0,
+            "El aviso ya no existe."
+        )
+        return False
+        
+    
+    # Comprobar que el aviso ya puede publicarse
+    instante = ahora_utc()
+
+    if (
+        aviso.programado_at is not None
+        and aviso.programado_at > instante
+    ):
+        notificacion.estado = "pendiente"
+        notificacion.iniciado_at = None
+        notificacion.programado_at = aviso.programado_at
+        db.commit()
+        return False
+
+
+    dispositivos = (
+        db.query(models.DispositivoPush)
+        .filter(models.DispositivoPush.activo.is_(True))
+        .all()
+    )
+
+    tokens = [dispositivo.token for dispositivo in dispositivos]
+
+    if not tokens:
+        registrar_resultado_aviso(
+            db, notificacion_id, 0, 0
+        )
+        return True
+
+    try:
+        resultado = enviar_notificaciones_multiples(
+            tokens,
+            "Nuevo aviso parroquial",
+            aviso.titulo[:100],
+            destino="/avisos-publicos"
+        )
+
+        if resultado["tokens_invalidos"]:
+            (
+                db.query(models.DispositivoPush)
+                .filter(
+                    models.DispositivoPush.token.in_(
+                        resultado["tokens_invalidos"]
+                    )
+                )
+                .update(
+                    {models.DispositivoPush.activo: False},
+                    synchronize_session=False
+                )
+            )
+
+        registrar_resultado_aviso(
+            db,
+            notificacion_id,
+            resultado["enviados"],
+            resultado["fallidos"]
+        )
+
+        return True
+
+    except Exception as error:
+        db.rollback()
+
+        registrar_resultado_aviso(
+            db,
+            notificacion_id,
+            0,
+            len(tokens),
+            str(error)[:500]
+        )
+
+        logger.exception(
+            "Error al enviar notificación de Avisos."
+        )
+
+        return False
+
+
+# =====================================
+# AVISOS
+# DETECTAR ENVÍOS INTERRUMPIDOS
+# =====================================
+
+def detectar_envios_avisos_interrumpidos(db: Session):
+    """
+    Detecta notificaciones que llevan más de
+    10 minutos en procesamiento.
+
+    No las reenvía automáticamente para
+    evitar posibles duplicados.
+    """
+
+    limite = ahora_utc() - timedelta(minutes=10)
+
+    registros = (
+        db.query(models.NotificacionAviso)
+        .filter(
+            models.NotificacionAviso.estado == "procesando",
+            models.NotificacionAviso.iniciado_at < limite
+        )
+        .all()
+    )
+
+    for registro in registros:
+        registro.estado = "revision"
+        registro.ultimo_error = (
+            "Envío interrumpido o sin confirmación. "
+            "Requiere revisión antes de repetirlo."
+        )
+
+    if registros:
+        db.commit()
+
+    return len(registros)
+
+
+# =====================================
+# AVISOS
+# PROCESAR NOTIFICACIONES PENDIENTES
+# =====================================
+
+def procesar_notificaciones_avisos():
+    """
+    Comprueba las notificaciones de avisos pendientes
+    y procesa aquellas cuya fecha programada ha llegado.
+    """
+
+    db = SessionLocal()
+
+    try:
+        # Revisar envíos interrumpidos
+        detectar_envios_avisos_interrumpidos(db)
+
+        # Buscar notificaciones pendientes
+        pendientes = obtener_notificaciones_avisos_pendientes(db)
+
+        for notificacion in pendientes:
+            notificacion_id = notificacion.id
+
+            # Reservar antes de enviar para evitar duplicados
+            if reservar_notificacion_aviso(db, notificacion_id):
+                enviar_notificacion_aviso(
+                    db,
+                    notificacion_id
+                )
+
+    except Exception:
+        db.rollback()
+
+        logger.exception(
+            "Error al procesar notificaciones de Avisos."
+        )
+
         raise
 
     finally:
