@@ -51,7 +51,7 @@
 
             <form id="formularioNotificacion">
 
-                <!-- PROTECCI®ÆN CSRF -->
+                <!-- PROTECCI√ìN CSRF -->
                 <input
                     type="hidden"
                     id="csrf_token"
@@ -66,27 +66,27 @@
                     value="{{ csrf_firma }}"
                 >
 
-                <!-- DESTINO DE LA NOTIFICACI®ÆN -->
+                <!-- DESTINO DE LA NOTIFICACI√ìN -->
 				<div class="mb-3">
 					<label for="destino" class="form-label">
-						Destino de la notificaci®Æn
+						Destino de la notificaci√≥n
 					</label>
 
 					<select id="destino" class="form-select" required>
 						<option value="/">Pantalla principal</option>
-						<option value="/oracion-del-dia">Oraci®Æn del d®™a</option>
+						<option value="/oracion-del-dia">Oraci√≥n del d√≠a</option>
 					</select>
 
 					<div class="form-text">
-						Selecciona la pantalla que se abrir®¢
-						cuando el usuario pulse la notificaci®Æn.
+						Selecciona la pantalla que se abrir√°
+						cuando el usuario pulse la notificaci√≥n.
 					</div>
 				</div>
 
-				<!-- T®™TULO -->
+				<!-- T√çTULO -->
                 <div class="mb-3">
                     <label for="titulo" class="form-label">
-                        T®™tulo de la notificaci®Æn
+                        T√≠tulo de la notificaci√≥n
                     </label>
 
                     <input
@@ -110,28 +110,28 @@
                         class="form-control"
                         rows="5"
                         maxlength="500"
-                        placeholder="Escribe aqu®™ el mensaje para los feligreses..."
+                        placeholder="Escribe aqu√≠ el mensaje para los feligreses..."
                         required
                     ></textarea>
 
                     <div class="form-text">
-                        M®¢ximo 500 caracteres.
+                        M√°ximo 500 caracteres.
                     </div>
                 </div>
 
                 <div class="alert alert-warning">
-                    Las notificaciones se enviar®¢n a todos
+                    Las notificaciones se enviar√°n a todos
                     los dispositivos registrados y activos.
                     Comprueba el contenido antes de confirmar.
                 </div>
 
-                <!-- BOT®ÆN DE ENV®™O -->
+                <!-- BOT√ìN DE ENV√çO -->
                 <button
                     type="submit"
                     id="botonEnviar"
                     class="btn btn-primary w-100"
                 >
-                    üîî Enviar notificaci®Æn
+                    üîî Enviar notificaci√≥n
                 </button>
 
             </form>
@@ -141,7 +141,7 @@
 
     <div class="text-center">
         <a href="/admin" class="btn btn-outline-secondary">
-            ‚Ü?Volver al panel de administraci√≥n
+            ‚Üê Volver al panel de administraci√≥n
         </a>
     </div>
 
