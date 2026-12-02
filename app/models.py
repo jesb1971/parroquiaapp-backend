@@ -97,7 +97,7 @@ class Aviso(Base):
     __tablename__ = "avisos"
 
     id = Column(Integer, primary_key=True, index=True)
-    titulo = Column(String(200), nullable=False)
+    titulo = Column(Text, nullable=False)
     cuerpo = Column(Text, nullable=False)
     publicado_at = Column(DateTime, default=datetime.utcnow)
     programado_at = Column(DateTime, nullable=True)

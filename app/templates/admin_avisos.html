@@ -51,11 +51,17 @@
             Título
         </label>
 
-        <input type="text"
-               id="titulo"
-               class="form-control mb-3"
-               maxlength="200"
-               placeholder="Título del aviso">
+        
+<!-- EDITOR DEL TÍTULO -->
+<div class="mb-3">
+    <div id="editorTitulo"
+         style="min-height: 55px;"></div>
+
+    <!-- Campo original para compatibilidad -->
+    <input type="hidden"
+           id="titulo">
+</div>
+
 
         <label for="cuerpo" class="form-label">
             Descripción
@@ -132,6 +138,16 @@
 <script>
 const API_URL = "/avisos/";
 
+const editorTitulo = new Quill("#editorTitulo", {
+    theme: "snow",
+    placeholder: "Escribe el título del aviso...",
+    modules: {
+        toolbar: [
+            ["bold", "italic", "underline"],
+            ["clean"]
+        ]
+    }
+});
 
 const editorAviso = new Quill("#editorAviso", {
     theme: "snow",
@@ -203,7 +219,18 @@ async function cargarAvisos() {
             // TÍTULO
             const titulo = document.createElement("h6");
             titulo.className = "fw-bold text-primary mb-2";
-            titulo.textContent = aviso.titulo;
+            
+			const tituloContenido = aviso.titulo || "";
+
+			if (typeof DOMPurify !== "undefined") {
+				titulo.innerHTML = DOMPurify.sanitize(tituloContenido, {
+					ALLOWED_TAGS: ["strong", "b", "em", "i", "u"],
+					ALLOWED_ATTR: []
+				});
+			} else {
+				titulo.textContent = tituloContenido;
+			}
+
 
             // DESCRIPCIÓN
             const descripcion = document.createElement("div");
@@ -338,7 +365,24 @@ function iniciarEdicion(id) {
 
     avisoEnEdicion = id;
 
-    tituloInput.value = aviso.titulo || "";
+    const tituloOriginal = aviso.titulo || "";
+
+	editorTitulo.setText("");
+
+	if (/<\/?[a-z][^>]*>/i.test(tituloOriginal)) {
+		if (typeof DOMPurify !== "undefined") {
+			const tituloSeguro = DOMPurify.sanitize(tituloOriginal, {
+				ALLOWED_TAGS: ["p", "br", "strong", "b", "em", "i", "u"],
+				ALLOWED_ATTR: []
+			});
+
+			editorTitulo.clipboard.dangerouslyPasteHTML(tituloSeguro);
+		} else {
+			editorTitulo.setText(tituloOriginal);
+		}
+	} else {
+		editorTitulo.setText(tituloOriginal);
+	}
     
     const contenidoOriginal = aviso.cuerpo || "";
 
@@ -415,7 +459,7 @@ function iniciarEdicion(id) {
 function cancelarEdicion() {
     avisoEnEdicion = null;
 
-    tituloInput.value = "";
+    editorTitulo.setText("");
     editorAviso.setText("");
     document.getElementById("programado_at").value = "";
 
@@ -428,19 +472,28 @@ function cancelarEdicion() {
 
 
 
+
 async function guardarAviso() {
     if (guardando) {
         return;
     }
 
-    const titulo = tituloInput.value.trim();
+    // =====================================
+    // OBTENER CONTENIDO DE LOS EDITORES
+    // =====================================
+    const tituloTexto = editorTitulo.getText().trim();
+    const cuerpoTexto = editorAviso.getText().trim();
+
+    const titulo = editorTitulo.getSemanticHTML().trim();
     const cuerpo = editorAviso.getSemanticHTML().trim();
-    const fechaProgramada = document.getElementById("programado_at").value;
+
+    const fechaProgramada =
+        document.getElementById("programado_at").value;
 
     // =====================================
     // VALIDAR CAMPOS OBLIGATORIOS
     // =====================================
-    if (!titulo || editorAviso.getText().trim().length === 0) {
+    if (!tituloTexto || !cuerpoTexto) {
         mostrarMensaje(
             "Debes completar el título y la descripción.",
             "warning"
@@ -448,11 +501,31 @@ async function guardarAviso() {
         return;
     }
 
-    const editando = avisoEnEdicion !== null;
+    // =====================================
+    // VALIDAR LONGITUD DEL TÍTULO
+    // =====================================
+    if (tituloTexto.length > 200) {
+        mostrarMensaje(
+            "El título no puede superar los 200 caracteres.",
+            "warning"
+        );
+        return;
+    }
+
+    // Evitar títulos con varias líneas.
+    if (/[\r\n]/.test(tituloTexto)) {
+        mostrarMensaje(
+            "El título debe escribirse en una sola línea.",
+            "warning"
+        );
+        return;
+    }
 
     // =====================================
     // OBTENER AVISO ORIGINAL
     // =====================================
+    const editando = avisoEnEdicion !== null;
+
     const avisoOriginal = editando
         ? avisosActuales.find(
             aviso => aviso.id === avisoEnEdicion
@@ -512,14 +585,12 @@ async function guardarAviso() {
     // =====================================
     // PREPARAR FECHA DE PUBLICACIÓN
     // =====================================
-    // Las fechas nuevas se envían en hora de Canarias.
+    // Las fechas nuevas se introducen en hora de Canarias.
     // El backend realiza la conversión a UTC.
     let programadoAt = fechaProgramada || null;
 
     if (avisoYaPublicado) {
-
-        // Conservar exactamente la fecha original
-        // cuando se edita un aviso ya publicado.
+        // Conservar exactamente la fecha original.
         programadoAt = fechaOriginal
             ? fechaOriginal.toISOString()
             : null;
@@ -529,8 +600,6 @@ async function guardarAviso() {
         fechaOriginal &&
         fechaProgramada
     ) {
-
-        // Recuperar la fecha original en hora de Canarias.
         const partes = new Intl.DateTimeFormat("en-GB", {
             timeZone: "Atlantic/Canary",
             year: "numeric",
@@ -550,8 +619,7 @@ async function guardarAviso() {
             `${obtener("year")}-${obtener("month")}-${obtener("day")}T` +
             `${obtener("hour")}:${obtener("minute")}`;
 
-        // Si no se ha cambiado la fecha, conservar
-        // el instante original con precisión completa.
+        // Mantener precisión si la fecha no ha cambiado.
         if (fechaProgramada === fechaOriginalCanarias) {
             programadoAt = fechaOriginal.toISOString();
         }
@@ -628,6 +696,7 @@ async function guardarAviso() {
         botonGuardar.disabled = false;
     }
 }
+
 
 
 async function eliminarAviso(id) {

@@ -935,6 +935,7 @@ def registrar_resultado_aviso(
     return True
 
 
+
 # =====================================
 # AVISOS
 # ENVIAR NOTIFICACIÓN PROGRAMADA
@@ -969,9 +970,10 @@ def enviar_notificacion_aviso(db: Session, notificacion_id: int):
             "El aviso ya no existe."
         )
         return False
-        
-    
-    # Comprobar que el aviso ya puede publicarse
+
+    # =====================================
+    # COMPROBAR FECHA DE PUBLICACIÓN
+    # =====================================
     instante = ahora_utc()
 
     if (
@@ -984,14 +986,19 @@ def enviar_notificacion_aviso(db: Session, notificacion_id: int):
         db.commit()
         return False
 
-
+    # =====================================
+    # OBTENER DISPOSITIVOS ACTIVOS
+    # =====================================
     dispositivos = (
         db.query(models.DispositivoPush)
         .filter(models.DispositivoPush.activo.is_(True))
         .all()
     )
 
-    tokens = [dispositivo.token for dispositivo in dispositivos]
+    tokens = [
+        dispositivo.token
+        for dispositivo in dispositivos
+    ]
 
     if not tokens:
         registrar_resultado_aviso(
@@ -999,11 +1006,31 @@ def enviar_notificacion_aviso(db: Session, notificacion_id: int):
         )
         return True
 
+    # =====================================
+    # PREPARAR TÍTULO SIN ETIQUETAS HTML
+    # =====================================
+    import re
+    from html import unescape
+
+    titulo_limpio = re.sub(
+        r"<[^>]*>",
+        "",
+        aviso.titulo or ""
+    )
+
+    titulo_limpio = unescape(titulo_limpio).strip()
+
+    if not titulo_limpio:
+        titulo_limpio = "Aviso parroquial"
+
+    # =====================================
+    # ENVIAR NOTIFICACIÓN
+    # =====================================
     try:
         resultado = enviar_notificaciones_multiples(
             tokens,
             "Nuevo aviso parroquial",
-            aviso.titulo[:100],
+            titulo_limpio[:100],
             destino="/avisos-publicos"
         )
 
@@ -1046,6 +1073,7 @@ def enviar_notificacion_aviso(db: Session, notificacion_id: int):
         )
 
         return False
+
 
 
 # =====================================

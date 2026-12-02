@@ -200,80 +200,92 @@
 
     </div>
 
-        <!-- CARRUSEL DE NOTICIAS, AVISOS Y PUBLICACIONES PERMANENTES -->
-    {% if destacados %}
+       
+<!-- CARRUSEL DE NOTICIAS, AVISOS Y PUBLICACIONES PERMANENTES -->
+{% if destacados %}
 
-    <section class="mb-6" aria-label="Actualidad parroquial">
+<section class="mb-6" aria-label="Actualidad parroquial">
 
-        <h2 class="text-lg font-bold text-blue-700 mb-3">
-            📢 Actualidad parroquial
-        </h2>
+    <h2 class="text-lg font-bold text-blue-700 mb-3">
+        📢 Actualidad parroquial
+    </h2>
 
-        <div
-            id="carrusel"
-            class="carrusel"
-            aria-roledescription="carrusel"
+    <div
+        id="carrusel"
+        class="carrusel"
+        aria-roledescription="carrusel"
+    >
+
+        {% for item in destacados %}
+
+        <article
+            class="carrusel-slide {% if loop.first %}activo{% endif %}"
+            data-slide="{{ loop.index0 }}"
+            {% if not loop.first %}hidden{% endif %}
         >
 
-            {% for item in destacados %}
-
-            <article
-                class="carrusel-slide {% if loop.first %}activo{% endif %}"
-                data-slide="{{ loop.index0 }}"
-                {% if not loop.first %}hidden{% endif %}
+            {% if item.imagen %}
+            <img
+                src="{{ item.imagen }}"
+                alt=""
+                class="carrusel-imagen"
+                loading="lazy"
             >
+            {% endif %}
 
-                {% if item.imagen %}
-                <img
-                    src="{{ item.imagen }}"
-                    alt=""
-                    class="carrusel-imagen"
-                    loading="lazy"
-                >
+            <div class="carrusel-contenido">
+
+                {% if item.tipo == "aviso" %}
+                <span class="text-orange-700 text-xs font-bold uppercase">
+                    📢 Aviso parroquial
+                </span>
+                {% elif item.tipo == "permanente" %}
+                <span class="text-green-700 text-xs font-bold uppercase">
+                    ℹ️ Información parroquial
+                </span>
+                {% else %}
+                <span class="text-blue-700 text-xs font-bold uppercase">
+                    📰 Noticia
+                </span>
                 {% endif %}
 
-                <div class="carrusel-contenido">
-
+                <!-- TÍTULO -->
+                <h3 class="font-bold text-gray-800 mt-2 mb-2">
                     {% if item.tipo == "aviso" %}
-                    <span class="text-orange-700 text-xs font-bold uppercase">
-                        📢 Aviso parroquial
-                    </span>
-                    {% elif item.tipo == "permanente" %}
-                    <span class="text-green-700 text-xs font-bold uppercase">
-                        ℹ️ Información parroquial
-                    </span>
+                        {{ item.titulo | striptags }}
                     {% else %}
-                    <span class="text-blue-700 text-xs font-bold uppercase">
-                        📰 Noticia
-                    </span>
-                    {% endif %}
-
-                    <h3 class="font-bold text-gray-800 mt-2 mb-2">
                         {{ item.titulo }}
-                    </h3>
-
-                    <p class="carrusel-resumen text-gray-600 mb-3">
-                        {{ item.contenido | truncate(180, True, '...') }}
-                    </p>
-
-                    {% if item.url %}
-                    <a
-                        href="{{ item.url }}"
-                        class="inline-block bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 mt-auto self-start"
-                    >
-                        Leer más →
-                    </a>
                     {% endif %}
+                </h3>
 
-                </div>
+                <!-- DESCRIPCIÓN -->
+                <p class="carrusel-resumen text-gray-600 mb-3">
+                    {% if item.tipo == "aviso" %}
+                        {{ item.contenido | striptags | truncate(180, True, '...') }}
+                    {% else %}
+                        {{ item.contenido | truncate(180, True, '...') }}
+                    {% endif %}
+                </p>
 
-            </article>
+                {% if item.url %}
+                <a
+                    href="{{ item.url }}"
+                    class="inline-block bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 mt-auto self-start"
+                >
+                    Leer más →
+                </a>
+                {% endif %}
 
-            {% endfor %}
+            </div>
 
-        </div>
+        </article>
 
-        {% if destacados | length > 1 %}
+        {% endfor %}
+
+    </div>
+
+    {% if destacados | length > 1 %}
+
 
         <!-- CONTROLES DEL CARRUSEL -->
         <div class="flex items-center justify-between gap-2 mt-3">

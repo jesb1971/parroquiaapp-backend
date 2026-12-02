@@ -106,7 +106,18 @@ async function cargarAvisos() {
             titulo.className =
                 "font-semibold text-lg text-blue-700 mb-2";
 
-            titulo.textContent = aviso.titulo || "Aviso parroquial";
+            
+			const tituloContenido = aviso.titulo || "Aviso parroquial";
+
+			if (typeof DOMPurify !== "undefined") {
+				titulo.innerHTML = DOMPurify.sanitize(tituloContenido, {
+					ALLOWED_TAGS: ["strong", "b", "em", "i", "u"],
+					ALLOWED_ATTR: []
+				});
+			} else {
+				titulo.textContent = tituloContenido;
+			}
+
 
             // DESCRIPCIÓN
             const descripcion = document.createElement("div");
