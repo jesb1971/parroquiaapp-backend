@@ -80,38 +80,80 @@
 		</div>
 
 
-        <!-- PROGRAMACIÓN DEL AVISO -->
-        <div class="mb-3">
+        
+<!-- =====================================
+     PROGRAMACIÓN DEL AVISO
+===================================== -->
+<fieldset class="mb-4 p-3 rounded-3 border"
+          style="background-color: #eef6ff; border-color: #c9def5 !important;">
 
-            <label for="programado_at"
-                   class="form-label fw-semibold">
-                📅 Fecha y hora de publicación
-            </label>
+    <legend class="float-none w-auto px-2 fs-6 fw-bold text-primary">
+        ¿Cuándo se publicará?
+    </legend>
 
-            <input type="datetime-local"
-                   id="programado_at"
-                   class="form-control">
+    <!-- PUBLICACIÓN INMEDIATA -->
+    <div class="form-check mb-3">
+        <input class="form-check-input"
+               type="radio"
+               name="modo_publicacion"
+               id="publicar_ahora"
+               value="ahora"
+               checked>
 
-            <div class="form-text">
-                Hora de Canarias. Si dejas este campo vacío,
-                el aviso se publicará inmediatamente.
-            </div>
+        <label class="form-check-label" for="publicar_ahora">
+            Publicar ahora
+        </label>
+    </div>
 
+    <!-- PUBLICACIÓN PROGRAMADA -->
+    <div class="form-check">
+        <input class="form-check-input"
+               type="radio"
+               name="modo_publicacion"
+               id="programar_publicacion"
+               value="programar">
+
+        <label class="form-check-label" for="programar_publicacion">
+            Programar publicación
+        </label>
+    </div>
+
+    <!-- FECHA Y HORA -->
+    <div id="contenedor_programacion" class="mt-3 d-none">
+
+        <label for="programado_at" class="form-label fw-semibold">
+            📅 Fecha y hora de publicación
+        </label>
+
+        <input type="datetime-local"
+               id="programado_at"
+               class="form-control">
+
+        <div class="form-text">
+            Selecciona la fecha y hora de Canarias
+            en la que se publicará el aviso.
         </div>
 
-        <button id="botonGuardar"
-                type="button"
-                onclick="guardarAviso()"
-                class="btn btn-primary w-100">
-            Crear Aviso
-        </button>
+    </div>
 
-        <button id="botonCancelar"
-                type="button"
-                onclick="cancelarEdicion()"
-                class="btn btn-outline-secondary w-100 mt-2 d-none">
-            Cancelar edición
-        </button>
+</fieldset>
+
+<!-- BOTONES DEL FORMULARIO -->
+<div class="mb-3">
+    <button id="botonGuardar"
+            type="button"
+            onclick="guardarAviso()"
+            class="btn btn-primary w-100">
+        Publicar aviso
+    </button>
+
+    <button id="botonCancelar"
+            type="button"
+            onclick="cancelarEdicion()"
+            class="btn btn-secondary w-100 mt-2 d-none">
+        Cancelar edición
+    </button>
+</div>
 
     </div>
 </div>
@@ -138,6 +180,47 @@
 <script>
 const API_URL = "/avisos/";
 
+
+// =====================================
+// SELECCIÓN DEL MODO DE PUBLICACIÓN
+// =====================================
+
+const publicarAhora = document.getElementById("publicar_ahora");
+const programarPublicacion = document.getElementById("programar_publicacion");
+const contenedorProgramacion = document.getElementById("contenedor_programacion");
+
+
+function actualizarModoPublicacion() {
+    const programar = programarPublicacion.checked;
+
+    // Mostrar u ocultar el campo de programación.
+    contenedorProgramacion.classList.toggle("d-none", !programar);
+
+    // Limpiar la fecha cuando se selecciona publicar ahora.
+    if (!programar) {
+        document.getElementById("programado_at").value = "";
+    }
+
+    // Actualizar el texto del botón según el modo.
+    if (avisoEnEdicion !== null) {
+        botonGuardar.textContent = "Guardar cambios";
+    } else {
+        botonGuardar.textContent = programar
+            ? "Programar aviso"
+            : "Publicar aviso";
+    }
+}
+
+// =====================================
+// EVENTOS DEL MODO DE PUBLICACIÓN
+// =====================================
+publicarAhora.addEventListener("change", actualizarModoPublicacion);
+programarPublicacion.addEventListener("change", actualizarModoPublicacion);
+
+
+// =====================================
+// EDITOR DEL TÍTULO
+// =====================================
 const editorTitulo = new Quill("#editorTitulo", {
     theme: "snow",
     placeholder: "Escribe el título del aviso...",
@@ -149,6 +232,10 @@ const editorTitulo = new Quill("#editorTitulo", {
     }
 });
 
+
+// =====================================
+// EDITOR DE LA DESCRIPCIÓN
+// =====================================
 const editorAviso = new Quill("#editorAviso", {
     theme: "snow",
     placeholder: "Escribe el contenido del aviso...",
@@ -161,14 +248,26 @@ const editorAviso = new Quill("#editorAviso", {
     }
 });
 
+
+// =====================================
+// COMPROBACIÓN DEL FORMATO
+// =====================================
 window.comprobarFormatoAviso = function () {
     console.log(editorAviso.getSemanticHTML());
 };
 
+
+// =====================================
+// VARIABLES DE CONTROL
+// =====================================
 let avisosActuales = [];
 let avisoEnEdicion = null;
 let guardando = false;
 
+
+// =====================================
+// ELEMENTOS DEL FORMULARIO
+// =====================================
 const tituloInput = document.getElementById("titulo");
 const cuerpoInput = document.getElementById("cuerpo");
 const botonGuardar = document.getElementById("botonGuardar");
@@ -177,10 +276,21 @@ const tituloFormulario = document.getElementById("tituloFormulario");
 const mensaje = document.getElementById("mensaje");
 
 
+// =====================================
+// INICIALIZAR MODO DE PUBLICACIÓN
+// =====================================
+// Se ejecuta después de declarar todas las variables.
+actualizarModoPublicacion();
+
+
+// =====================================
+// MOSTRAR MENSAJES
+// =====================================
 function mostrarMensaje(texto, tipo = "success") {
     mensaje.className = "alert alert-" + tipo;
     mensaje.textContent = texto;
 }
+
 
 
 function ocultarMensaje() {
@@ -353,6 +463,7 @@ async function cargarAvisos() {
 
 
 
+
 function iniciarEdicion(id) {
     const aviso = avisosActuales.find(
         elemento => elemento.id === id
@@ -363,33 +474,45 @@ function iniciarEdicion(id) {
         return;
     }
 
+    // =====================================
+    // IDENTIFICAR AVISO EN EDICIÓN
+    // =====================================
     avisoEnEdicion = id;
 
+    // =====================================
+    // RECUPERAR TÍTULO
+    // =====================================
     const tituloOriginal = aviso.titulo || "";
 
-	editorTitulo.setText("");
+    editorTitulo.setText("");
 
-	if (/<\/?[a-z][^>]*>/i.test(tituloOriginal)) {
-		if (typeof DOMPurify !== "undefined") {
-			const tituloSeguro = DOMPurify.sanitize(tituloOriginal, {
-				ALLOWED_TAGS: ["p", "br", "strong", "b", "em", "i", "u"],
-				ALLOWED_ATTR: []
-			});
+    if (/<\/?[a-z][^>]*>/i.test(tituloOriginal)) {
+        if (typeof DOMPurify !== "undefined") {
+            const tituloSeguro = DOMPurify.sanitize(tituloOriginal, {
+                ALLOWED_TAGS: [
+                    "p", "br", "strong", "b", "em", "i", "u"
+                ],
+                ALLOWED_ATTR: []
+            });
 
-			editorTitulo.clipboard.dangerouslyPasteHTML(tituloSeguro);
-		} else {
-			editorTitulo.setText(tituloOriginal);
-		}
-	} else {
-		editorTitulo.setText(tituloOriginal);
-	}
-    
+            editorTitulo.clipboard.dangerouslyPasteHTML(
+                tituloSeguro
+            );
+        } else {
+            editorTitulo.setText(tituloOriginal);
+        }
+    } else {
+        editorTitulo.setText(tituloOriginal);
+    }
+
+    // =====================================
+    // RECUPERAR DESCRIPCIÓN
+    // =====================================
     const contenidoOriginal = aviso.cuerpo || "";
 
     editorAviso.setText("");
 
     if (/<\/?[a-z][^>]*>/i.test(contenidoOriginal)) {
-        // Avisos con formato HTML.
         const contenidoSeguro = typeof DOMPurify !== "undefined"
             ? DOMPurify.sanitize(contenidoOriginal, {
                 ALLOWED_TAGS: [
@@ -401,47 +524,78 @@ function iniciarEdicion(id) {
             : null;
 
         if (contenidoSeguro !== null) {
-            editorAviso.clipboard.dangerouslyPasteHTML(contenidoSeguro);
+            editorAviso.clipboard.dangerouslyPasteHTML(
+                contenidoSeguro
+            );
         } else {
             editorAviso.setText(contenidoOriginal);
         }
     } else {
-        // Avisos antiguos: conservar texto y saltos de línea.
+        // Conservar los saltos de línea de avisos antiguos.
         editorAviso.setText(contenidoOriginal);
     }
 
+    // =====================================
+    // RECUPERAR FECHA PROGRAMADA
+    // =====================================
+    const campoProgramacion =
+        document.getElementById("programado_at");
 
-    // RECUPERAR FECHA PROGRAMADA EN HORA DE CANARIAS
-    const campoProgramacion = document.getElementById("programado_at");
     campoProgramacion.value = "";
 
-    if (aviso.programado_at) {
-        const fechaUTC = new Date(
-			/(?:Z|[+-]\d{2}:\d{2})$/i.test(aviso.programado_at)
-				? aviso.programado_at
-				: aviso.programado_at + "Z"
-		);
+    const fechaProgramadaOriginal = aviso.programado_at
+        ? new Date(
+            /(?:Z|[+-]\d{2}:\d{2})$/i.test(aviso.programado_at)
+                ? aviso.programado_at
+                : aviso.programado_at + "Z"
+        )
+        : null;
 
-        if (!Number.isNaN(fechaUTC.getTime())) {
-            const partes = new Intl.DateTimeFormat("en-GB", {
-                timeZone: "Atlantic/Canary",
-                year: "numeric",
-                month: "2-digit",
-                day: "2-digit",
-                hour: "2-digit",
-                minute: "2-digit",
-                hourCycle: "h23"
-            }).formatToParts(fechaUTC);
+    const fechaValida = (
+        fechaProgramadaOriginal !== null &&
+        !Number.isNaN(fechaProgramadaOriginal.getTime())
+    );
 
-            const obtener = tipo =>
-                partes.find(parte => parte.type === tipo)?.value;
+    // =====================================
+    // RECUPERAR MODO DE PUBLICACIÓN
+    // =====================================
+    const avisoPendiente = (
+        fechaValida &&
+        fechaProgramadaOriginal > new Date()
+    );
 
-            campoProgramacion.value =
-                `${obtener("year")}-${obtener("month")}-${obtener("day")}T` +
-                `${obtener("hour")}:${obtener("minute")}`;
-        }
+    publicarAhora.checked = !avisoPendiente;
+    programarPublicacion.checked = avisoPendiente;
+
+    actualizarModoPublicacion();
+
+    // =====================================
+    // CONVERTIR FECHA A HORA DE CANARIAS
+    // =====================================
+    if (fechaValida) {
+        const partes = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Atlantic/Canary",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23"
+        }).formatToParts(fechaProgramadaOriginal);
+
+        const obtener = tipo =>
+            partes.find(
+                parte => parte.type === tipo
+            )?.value;
+
+        campoProgramacion.value =
+            `${obtener("year")}-${obtener("month")}-${obtener("day")}T` +
+            `${obtener("hour")}:${obtener("minute")}`;
     }
 
+    // =====================================
+    // ACTUALIZAR FORMULARIO
+    // =====================================
     tituloFormulario.textContent = "Editar Aviso";
     botonGuardar.textContent = "Guardar cambios";
     botonCancelar.classList.remove("d-none");
@@ -453,25 +607,31 @@ function iniciarEdicion(id) {
         behavior: "smooth"
     });
 
-    tituloInput.focus();
+    editorTitulo.focus();
 }
 
 function cancelarEdicion() {
     avisoEnEdicion = null;
 
+    // Limpiar los editores.
     editorTitulo.setText("");
     editorAviso.setText("");
+
+    // Limpiar la fecha de programación.
     document.getElementById("programado_at").value = "";
 
+    // Restablecer el modo de publicación.
+    publicarAhora.checked = true;
+    programarPublicacion.checked = false;
+    actualizarModoPublicacion();
+
+    // Restablecer el formulario.
     tituloFormulario.textContent = "Crear Aviso";
-    botonGuardar.textContent = "Crear Aviso";
+    botonGuardar.textContent = "Publicar aviso";
     botonCancelar.classList.add("d-none");
 
     ocultarMensaje();
 }
-
-
-
 
 async function guardarAviso() {
     if (guardando) {
@@ -587,19 +747,39 @@ async function guardarAviso() {
     // =====================================
     // Las fechas nuevas se introducen en hora de Canarias.
     // El backend realiza la conversión a UTC.
-    let programadoAt = fechaProgramada || null;
+
+    let programadoAt = programarPublicacion.checked
+        ? (fechaProgramada || null)
+        : null;
+
+    // Exigir fecha únicamente cuando se programa
+    // un aviso nuevo o uno que todavía está pendiente.
+    if (
+        programarPublicacion.checked &&
+        !avisoYaPublicado &&
+        !fechaProgramada
+    ) {
+        mostrarMensaje(
+            "Debes seleccionar la fecha y hora de publicación.",
+            "warning"
+        );
+        return;
+    }
 
     if (avisoYaPublicado) {
-        // Conservar exactamente la fecha original.
+        // Conservar exactamente la fecha original
+        // cuando se edita un aviso ya publicado.
         programadoAt = fechaOriginal
             ? fechaOriginal.toISOString()
             : null;
 
     } else if (
         editando &&
+        programarPublicacion.checked &&
         fechaOriginal &&
         fechaProgramada
     ) {
+        // Recuperar la fecha original en hora de Canarias.
         const partes = new Intl.DateTimeFormat("en-GB", {
             timeZone: "Atlantic/Canary",
             year: "numeric",
@@ -619,7 +799,8 @@ async function guardarAviso() {
             `${obtener("year")}-${obtener("month")}-${obtener("day")}T` +
             `${obtener("hour")}:${obtener("minute")}`;
 
-        // Mantener precisión si la fecha no ha cambiado.
+        // Si la fecha no ha cambiado, conservar
+        // el instante original con precisión completa.
         if (fechaProgramada === fechaOriginalCanarias) {
             programadoAt = fechaOriginal.toISOString();
         }
@@ -696,6 +877,7 @@ async function guardarAviso() {
         botonGuardar.disabled = false;
     }
 }
+
 
 
 
