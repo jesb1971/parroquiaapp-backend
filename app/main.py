@@ -606,16 +606,25 @@ def shutdown_event():
 @app.get("/admin/notificaciones", response_class=HTMLResponse)
 def admin_notificaciones(
     request: Request,
+    db: Session = Depends(get_db),
     admin: bool = Depends(exigir_administrador)
 ):
     csrf = generar_csrf_formulario(request)
+
+    historial = (
+        db.query(models.NotificacionGeneral)
+        .order_by(models.NotificacionGeneral.id.desc())
+        .limit(50)
+        .all()
+    )
 
     return templates.TemplateResponse(
         "admin_notificaciones.html",
         {
             "request": request,
             "csrf_token": csrf["csrf_token"],
-            "csrf_firma": csrf["csrf_firma"]
+            "csrf_firma": csrf["csrf_firma"],
+            "historial": historial
         }
     )
 

@@ -92,7 +92,60 @@
             <p class="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4">Comprueba todos los datos antes de confirmar: el envío llegará a los dispositivos registrados y activos.</p>
             <button type="submit" id="botonEnviar" class="bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 rounded-xl font-bold w-full">Enviar recordatorio</button>
         </form>
-    </section>
+		
+<div class="mt-8 border-t pt-6">
+    <h2 class="text-lg font-bold mb-4">
+        Historial de notificaciones
+    </h2>
+
+    {% if historial %}
+        <div class="space-y-3">
+            {% for n in historial %}
+                <div class="border rounded-xl p-4 bg-gray-50">
+
+                    <div class="flex justify-between items-start gap-3">
+                        <h3 class="font-bold">{{ n.titulo }}</h3>
+                        <span class="text-sm font-semibold">
+                            {{ n.estado }}
+                        </span>
+                    </div>
+
+                    <p class="text-sm text-gray-600 mt-2">
+                        {{ n.mensaje }}
+                    </p>
+
+                    <p class="text-sm mt-2">
+                        <strong>Envío (UTC):</strong>
+                        {{ n.programado_at.strftime('%d/%m/%Y %H:%M') if n.programado_at else 'Inmediato' }}
+                    </p>
+
+                    {% if n.fecha_actividad %}
+                        <p class="text-sm mt-1">
+                            <strong>Actividad:</strong>
+                            {{ n.fecha_actividad.strftime('%d/%m/%Y') }}
+                        </p>
+                    {% endif %}
+
+                    {% if n.imagen_url %}
+                        <a href="{{ n.imagen_url }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="text-blue-700 underline text-sm mt-2 inline-block">
+                            Ver cartel
+                        </a>
+                    {% endif %}
+
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="text-gray-500 text-sm">
+            Todavía no hay notificaciones registradas.
+        </p>
+    {% endif %}
+</div>
+		
+	</section>
 </div>
 <script>
 "use strict";
