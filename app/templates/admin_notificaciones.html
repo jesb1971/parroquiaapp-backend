@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gesti贸n de Notificaciones | Parroquia Cruz del Se帽or</title>
+    <title>Gestión de Notificaciones | Parroquia Cruz del Señor</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
@@ -33,14 +33,14 @@
 <div class="container contenedor py-4">
 
     <h2 class="text-center cabecera mb-4">
-        馃敂 Gesti贸n de Notificaciones
+        🔔 Gestión de Notificaciones
     </h2>
 
     <div class="card shadow-sm mb-4">
         <div class="card-body p-4">
 
             <h5 class="mb-3">
-                Enviar notificaci贸n a los feligreses
+                Enviar notificación a los feligreses
             </h5>
 
             <div class="alert alert-info">
@@ -51,7 +51,7 @@
 
             <form id="formularioNotificacion">
 
-                <!-- PROTECCI脫N CSRF -->
+                <!-- PROTECCIÓN CSRF -->
                 <input
                     type="hidden"
                     id="csrf_token"
@@ -66,27 +66,27 @@
                     value="{{ csrf_firma }}"
                 >
 
-                <!-- DESTINO DE LA NOTIFICACI脫N -->
+                <!-- DESTINO DE LA NOTIFICACIÓN -->
                 <div class="mb-3">
                     <label for="destino" class="form-label">
-                        Destino de la notificaci贸n
+                        Destino de la notificación
                     </label>
 
                     <select id="destino" class="form-select" required>
                         <option value="/">Pantalla principal</option>
-                        <option value="/oracion-del-dia">Oraci贸n del d铆a</option>
+                        <option value="/oracion-del-dia">Oración del día</option>
                     </select>
 
                     <div class="form-text">
-                        Selecciona la pantalla que se abrir谩
-                        cuando el usuario pulse la notificaci贸n.
+                        Selecciona la pantalla que se abrirá
+                        cuando el usuario pulse la notificación.
                     </div>
                 </div>
 
-                <!-- T脥TULO -->
+                <!-- TÍTULO -->
                 <div class="mb-3">
                     <label for="titulo" class="form-label">
-                        T铆tulo de la notificaci贸n
+                        Título de la notificación
                     </label>
 
                     <input
@@ -94,20 +94,20 @@
                         id="titulo"
                         class="form-control"
                         maxlength="100"
-                        placeholder="Ej. Parroquia Cruz del Se帽or"
+                        placeholder="Ej. Parroquia Cruz del Señor"
                         required
                     >
                 </div>
 
-                <!-- PROGRAMACI脫N DE LA NOTIFICACI脫N -->
+                <!-- PROGRAMACIÓN DE LA NOTIFICACIÓN -->
                 <div class="mb-3">
                     <label for="tipo_envio" class="form-label">
-                        Tipo de env铆o
+                        Tipo de envío
                     </label>
 
                     <select id="tipo_envio" class="form-select" required>
                         <option value="ahora">Enviar ahora</option>
-                        <option value="programar">Programar env铆o</option>
+                        <option value="programar">Programar envío</option>
                     </select>
                 </div>
 
@@ -117,7 +117,7 @@
                     style="display:none;"
                 >
                     <label for="programado_at" class="form-label">
-                        Fecha y hora de env铆o (Canarias)
+                        Fecha y hora de envío (Canarias)
                     </label>
 
                     <input
@@ -130,7 +130,7 @@
                 <!-- IMAGEN OPCIONAL -->
                 <div class="mb-3">
                     <label for="imagen_notificacion" class="form-label">
-                        Imagen de la notificaci贸n (opcional)
+                        Imagen de la notificación (opcional)
                     </label>
 
                     <input
@@ -144,7 +144,7 @@
                         Puedes adjuntar un cartel o una imagen
                         de la actividad parroquial.
                         Formatos admitidos: JPG, PNG y WebP.
-                        Tama帽o m谩ximo: 5 MB.
+                        Tamaño máximo: 5 MB.
                     </div>
                 </div>
 
@@ -159,28 +159,28 @@
                         class="form-control"
                         rows="5"
                         maxlength="500"
-                        placeholder="Escribe aqu铆 el mensaje para los feligreses..."
+                        placeholder="Escribe aquí el mensaje para los feligreses..."
                         required
                     ></textarea>
 
                     <div class="form-text">
-                        M谩ximo 500 caracteres.
+                        Máximo 500 caracteres.
                     </div>
                 </div>
 
                 <div class="alert alert-warning">
-                    Las notificaciones se enviar谩n a todos
+                    Las notificaciones se enviarán a todos
                     los dispositivos registrados y activos.
                     Comprueba el contenido antes de confirmar.
                 </div>
 
-                <!-- BOT脫N DE ENV脥O -->
+                <!-- BOTÓN DE ENVÍO -->
                 <button
                     type="submit"
                     id="botonEnviar"
                     class="btn btn-primary w-100"
                 >
-                    馃敂 Enviar notificaci贸n
+                    🔔 Enviar notificación
                 </button>
 
             </form>
@@ -190,14 +190,14 @@
 
     <div class="text-center">
         <a href="/admin" class="btn btn-outline-secondary">
-            鈫怴olver al panel de administraci贸n
+            ←Volver al panel de administración
         </a>
     </div>
 
 </div>
 
 <!-- =====================================
-     ENV脥O DE NOTIFICACIONES
+     ENVÍO DE NOTIFICACIONES
 ===================================== -->
 
 <script>
@@ -245,7 +245,7 @@ document.getElementById("formularioNotificacion")
 			];
 
 			if (!formatosPermitidos.includes(archivoImagen.type)) {
-				alert("Solo se permiten im谩genes JPG, PNG o WebP.");
+				alert("Solo se permiten imágenes JPG, PNG o WebP.");
 				return;
 			}
 
@@ -256,13 +256,13 @@ document.getElementById("formularioNotificacion")
 		}
 
         if (!titulo || !mensaje) {
-            alert("Debes introducir el t铆tulo y el mensaje.");
+            alert("Debes introducir el título y el mensaje.");
             return;
         }
 
         if (tipo_envio === "programar") {
             if (!programado_at) {
-                alert("Debes seleccionar la fecha y hora de env铆o.");
+                alert("Debes seleccionar la fecha y hora de envío.");
                 return;
             }
 
@@ -273,8 +273,8 @@ document.getElementById("formularioNotificacion")
         }
 
         const confirmacion = tipo_envio === "programar"
-            ? "驴Confirmas que deseas programar esta notificaci贸n para los feligreses?"
-            : "驴Confirmas que deseas enviar esta notificaci贸n a los feligreses?";
+            ? "¿Confirmas que deseas programar esta notificación para los feligreses?"
+            : "¿Confirmas que deseas enviar esta notificación a los feligreses?";
 
         if (!confirm(confirmacion)) {
             return;
@@ -282,8 +282,8 @@ document.getElementById("formularioNotificacion")
 
         boton.disabled = true;
         boton.textContent = tipo_envio === "programar"
-            ? "Programando notificaci贸n..."
-            : "Enviando notificaci贸n...";
+            ? "Programando notificación..."
+            : "Enviando notificación...";
 
         try {
 
@@ -318,8 +318,8 @@ document.getElementById("formularioNotificacion")
 
                 imagen_url = resultadoImagen.imagen_url;
                 boton.textContent = tipo_envio === "programar"
-                    ? "Programando notificaci贸n..."
-                    : "Enviando notificaci贸n...";
+                    ? "Programando notificación..."
+                    : "Enviando notificación...";
             }
 
             const respuesta = await fetch("/notificaciones/enviar", {
@@ -348,7 +348,7 @@ document.getElementById("formularioNotificacion")
                 throw new Error(
                     typeof resultado.detail === "string"
                         ? resultado.detail
-                        : "No se pudo procesar la notificaci贸n."
+                        : "No se pudo procesar la notificación."
                 );
             }
 
@@ -383,7 +383,7 @@ document.getElementById("formularioNotificacion")
         } finally {
 
             boton.disabled = false;
-            boton.textContent = "馃敂 Enviar notificaci贸n";
+            boton.textContent = "🔔 Enviar notificación";
 
         }
 
