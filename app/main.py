@@ -238,6 +238,22 @@ app.mount(
 )
 
 # =====================================
+# IMÁGENES DE AVISOS
+# =====================================
+
+AVISOS_IMAGENES_DIR = "/var/data/avisos/imagenes"
+
+# Crear carpeta persistente
+os.makedirs(AVISOS_IMAGENES_DIR, exist_ok=True)
+
+# Habilitar acceso público a las imágenes
+app.mount(
+    "/media/avisos",
+    StaticFiles(directory=AVISOS_IMAGENES_DIR),
+    name="media_avisos"
+)
+
+# =====================================
 # IMÁGENES DE NOTIFICACIONES GENERALES
 # =====================================
 

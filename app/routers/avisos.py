@@ -3,8 +3,10 @@
 
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
+from pathlib import Path
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
@@ -12,6 +14,69 @@ from ..db import get_db
 from .. import models, schemas
 from app.security import exigir_administrador
 
+# =====================================
+# ALMACENAMIENTO DE IMÁGENES DE AVISOS
+# =====================================
+
+IMAGENES_DIR = Path("/var/data/avisos/imagenes")
+MAX_IMAGEN_BYTES = 5 * 1024 * 1024
+
+FORMATOS_IMAGEN = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp"
+}
+
+FIRMAS_IMAGEN = {
+    ".jpg": lambda b: b.startswith(b"\xff\xd8\xff"),
+    ".png": lambda b: b.startswith(b"\x89PNG\r\n\x1a\n"),
+    ".webp": lambda b: (
+        b.startswith(b"RIFF") and b[8:12] == b"WEBP"
+    )
+}
+
+# =====================================
+# GUARDAR IMAGEN DE AVISO
+# =====================================
+
+async def guardar_imagen_aviso(imagen: UploadFile):
+    extension = FORMATOS_IMAGEN.get(imagen.content_type)
+
+    if not extension:
+        raise HTTPException(
+            status_code=400,
+            detail="Solo se permiten imágenes JPG, PNG o WebP."
+        )
+
+    datos = await imagen.read(MAX_IMAGEN_BYTES + 1)
+
+    if len(datos) > MAX_IMAGEN_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="La imagen supera el límite de 5 MB."
+        )
+
+    if not datos or not FIRMAS_IMAGEN[extension](datos):
+        raise HTTPException(
+            status_code=400,
+            detail="El archivo no es una imagen válida."
+        )
+
+    IMAGENES_DIR.mkdir(parents=True, exist_ok=True)
+
+    nombre = f"{uuid4().hex}{extension}"
+    ruta = IMAGENES_DIR / nombre
+
+    try:
+        with open(ruta, "xb") as archivo:
+            archivo.write(datos)
+    except OSError:
+        raise HTTPException(
+            status_code=500,
+            detail="No se pudo guardar la imagen."
+        )
+
+    return ruta, f"/media/avisos/{nombre}"
 
 router = APIRouter(
     prefix="/avisos",
@@ -39,7 +104,21 @@ def convertir_canarias_utc(fecha_programada):
 
 def ahora_utc():
     return datetime.now(timezone.utc).replace(tzinfo=None)
+    
+# =====================================
+# SUBIR IMAGEN DE AVISO
+# =====================================
 
+@router.post("/subir-imagen")
+async def subir_imagen_aviso(
+    imagen: UploadFile = File(...),
+    admin: bool = Depends(exigir_administrador)
+):
+    ruta_guardada, imagen_url = await guardar_imagen_aviso(imagen)
+
+    return {
+        "imagen_url": imagen_url
+    }
 
 # =====================================
 # LISTAR AVISOS PUBLICADOS
@@ -138,6 +217,7 @@ def crear_aviso(
         publicado_at=programado if programado is not None else instante,
         programado_at=programado,
         parroquia_id=aviso.parroquia_id,
+        imagen_url=aviso.imagen_url,
     )
 
     try:
@@ -246,6 +326,7 @@ def actualizar_aviso(
 
     aviso.titulo = datos.titulo
     aviso.cuerpo = datos.cuerpo
+    aviso.imagen_url = datos.imagen_url
 
     if not ya_publicado:
 

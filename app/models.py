@@ -102,6 +102,7 @@ class Aviso(Base):
     publicado_at = Column(DateTime, default=datetime.utcnow)
     programado_at = Column(DateTime, nullable=True)
     parroquia_id = Column(Integer, ForeignKey("parroquias.id"))
+    imagen_url = Column(String(500), nullable=True)
 
 # ─────────────────────────────────────────────
 # 🎉 FIESTAS PROPIAS DE LA PARROQUIA

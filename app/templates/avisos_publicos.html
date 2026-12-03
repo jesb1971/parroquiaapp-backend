@@ -163,12 +163,35 @@ async function cargarAvisos() {
                 }
             }
 
+            
+            // =====================================
+            // INCORPORAR IMAGEN OPCIONAL
+            // =====================================
+            if (
+                typeof aviso.imagen_url === "string" &&
+                aviso.imagen_url.startsWith("/media/avisos/")
+            ) {
+                const imagen = document.createElement("img");
+
+                imagen.src = aviso.imagen_url;
+                imagen.alt = "Imagen del aviso parroquial";
+                imagen.loading = "lazy";
+
+                imagen.className =
+                    "w-full max-h-80 object-contain rounded-lg mb-4";
+
+                tarjeta.appendChild(imagen);
+            }
+
+            // =====================================
             // INCORPORAR ELEMENTOS
+            // =====================================
             tarjeta.appendChild(titulo);
             tarjeta.appendChild(descripcion);
             tarjeta.appendChild(fecha);
 
             contenedor.appendChild(tarjeta);
+
         });
 
     } catch (error) {

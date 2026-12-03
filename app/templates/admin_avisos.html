@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Gestión de Avisos | Parroquia Cruz del Señor</title>
+<title>Gesti贸n de Avisos | Parroquia Cruz del Se帽or</title>
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
@@ -27,7 +27,7 @@
 <!-- BIBLIOTECA DEL EDITOR QUILL -->
 <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
 
-<!-- PROTECCIÓN DEL CONTENIDO HTML -->
+<!-- PROTECCI脫N DEL CONTENIDO HTML -->
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 
 </head>
@@ -36,7 +36,7 @@
 
 <div class="container py-4" style="max-width: 850px;">
 
-    <h2 class="mb-4 text-center">📢 Gestión de Avisos</h2>
+    <h2 class="mb-4 text-center">馃摙 Gestión de Avisos</h2>
 
     
 <!-- FORMULARIO -->
@@ -68,19 +68,39 @@
         </label>
 
         
-		<!-- EDITOR DE TEXTO ENRIQUECIDO -->
-		<div class="mb-3">
+		
+<!-- EDITOR DE TEXTO ENRIQUECIDO -->
+<div class="mb-3">
 
-			<div id="editorAviso" style="min-height: 220px;"></div>
+    <div id="editorAviso" style="min-height: 220px;"></div>
 
-			<!-- Conservamos el campo original para compatibilidad -->
-			<textarea id="cuerpo"
-				class="d-none"></textarea>
+    <!-- Conservamos el campo original para compatibilidad -->
+    <textarea id="cuerpo"
+              class="d-none"></textarea>
 
-		</div>
+</div>
 
+<!-- =====================================
+     IMAGEN OPCIONAL DEL AVISO
+===================================== -->
+<div class="mb-3">
 
-        
+    <label for="imagenAviso" class="form-label fw-semibold">
+        Imagen del aviso (opcional)
+    </label>
+
+    <input type="file"
+           id="imagenAviso"
+           class="form-control"
+           accept="image/jpeg,image/png,image/webp">
+
+    <div class="form-text">
+        Puedes adjuntar una imagen JPG, PNG o WebP.
+        Tamaño máximo: 5 MB.
+    </div>
+
+</div>
+
 <!-- =====================================
      PROGRAMACIÓN DEL AVISO
 ===================================== -->
@@ -88,10 +108,10 @@
           style="background-color: #eef6ff; border-color: #c9def5 !important;">
 
     <legend class="float-none w-auto px-2 fs-6 fw-bold text-primary">
-        ¿Cuándo se publicará?
+        驴Cu谩ndo se publicar谩?
     </legend>
 
-    <!-- PUBLICACIÓN INMEDIATA -->
+    <!-- PUBLICACI脫N INMEDIATA -->
     <div class="form-check mb-3">
         <input class="form-check-input"
                type="radio"
@@ -105,7 +125,7 @@
         </label>
     </div>
 
-    <!-- PUBLICACIÓN PROGRAMADA -->
+    <!-- PUBLICACI脫N PROGRAMADA -->
     <div class="form-check">
         <input class="form-check-input"
                type="radio"
@@ -114,7 +134,7 @@
                value="programar">
 
         <label class="form-check-label" for="programar_publicacion">
-            Programar publicación
+            Programar publicaci贸n
         </label>
     </div>
 
@@ -122,7 +142,7 @@
     <div id="contenedor_programacion" class="mt-3 d-none">
 
         <label for="programado_at" class="form-label fw-semibold">
-            📅 Fecha y hora de publicación
+            馃搮 Fecha y hora de publicaci贸n
         </label>
 
         <input type="datetime-local"
@@ -131,7 +151,7 @@
 
         <div class="form-text">
             Selecciona la fecha y hora de Canarias
-            en la que se publicará el aviso.
+            en la que se publicar谩 el aviso.
         </div>
 
     </div>
@@ -151,7 +171,7 @@
             type="button"
             onclick="cancelarEdicion()"
             class="btn btn-secondary w-100 mt-2 d-none">
-        Cancelar edición
+        Cancelar edici贸n
     </button>
 </div>
 
@@ -171,7 +191,7 @@
 
     <div class="mt-4 text-center">
         <a href="/admin" class="btn btn-secondary">
-            ← Volver
+            鈫?Volver
         </a>
     </div>
 
@@ -182,7 +202,7 @@ const API_URL = "/avisos/";
 
 
 // =====================================
-// SELECCIÓN DEL MODO DE PUBLICACIÓN
+// SELECCI脫N DEL MODO DE PUBLICACI脫N
 // =====================================
 
 const publicarAhora = document.getElementById("publicar_ahora");
@@ -193,7 +213,7 @@ const contenedorProgramacion = document.getElementById("contenedor_programacion"
 function actualizarModoPublicacion() {
     const programar = programarPublicacion.checked;
 
-    // Mostrar u ocultar el campo de programación.
+    // Mostrar u ocultar el campo de programaci贸n.
     contenedorProgramacion.classList.toggle("d-none", !programar);
 
     // Limpiar la fecha cuando se selecciona publicar ahora.
@@ -201,7 +221,7 @@ function actualizarModoPublicacion() {
         document.getElementById("programado_at").value = "";
     }
 
-    // Actualizar el texto del botón según el modo.
+    // Actualizar el texto del bot贸n seg煤n el modo.
     if (avisoEnEdicion !== null) {
         botonGuardar.textContent = "Guardar cambios";
     } else {
@@ -212,18 +232,18 @@ function actualizarModoPublicacion() {
 }
 
 // =====================================
-// EVENTOS DEL MODO DE PUBLICACIÓN
+// EVENTOS DEL MODO DE PUBLICACI脫N
 // =====================================
 publicarAhora.addEventListener("change", actualizarModoPublicacion);
 programarPublicacion.addEventListener("change", actualizarModoPublicacion);
 
 
 // =====================================
-// EDITOR DEL TÍTULO
+// EDITOR DEL T脥TULO
 // =====================================
 const editorTitulo = new Quill("#editorTitulo", {
     theme: "snow",
-    placeholder: "Escribe el título del aviso...",
+    placeholder: "Escribe el t铆tulo del aviso...",
     modules: {
         toolbar: [
             ["bold", "italic", "underline"],
@@ -234,7 +254,7 @@ const editorTitulo = new Quill("#editorTitulo", {
 
 
 // =====================================
-// EDITOR DE LA DESCRIPCIÓN
+// EDITOR DE LA DESCRIPCI脫N
 // =====================================
 const editorAviso = new Quill("#editorAviso", {
     theme: "snow",
@@ -250,7 +270,7 @@ const editorAviso = new Quill("#editorAviso", {
 
 
 // =====================================
-// COMPROBACIÓN DEL FORMATO
+// COMPROBACI脫N DEL FORMATO
 // =====================================
 window.comprobarFormatoAviso = function () {
     console.log(editorAviso.getSemanticHTML());
@@ -277,9 +297,9 @@ const mensaje = document.getElementById("mensaje");
 
 
 // =====================================
-// INICIALIZAR MODO DE PUBLICACIÓN
+// INICIALIZAR MODO DE PUBLICACI脫N
 // =====================================
-// Se ejecuta después de declarar todas las variables.
+// Se ejecuta despu茅s de declarar todas las variables.
 actualizarModoPublicacion();
 
 
@@ -326,7 +346,7 @@ async function cargarAvisos() {
             const elemento = document.createElement("div");
             elemento.className = "list-group-item p-3";
 
-            // TÍTULO
+            // T脥TULO
             const titulo = document.createElement("h6");
             titulo.className = "fw-bold text-primary mb-2";
             
@@ -342,7 +362,7 @@ async function cargarAvisos() {
 			}
 
 
-            // DESCRIPCIÓN
+            // DESCRIPCI脫N
             const descripcion = document.createElement("div");
             descripcion.className = "texto-aviso text-secondary mb-2";
             
@@ -365,7 +385,7 @@ async function cargarAvisos() {
 		}
 
             // =====================================
-            // FECHA Y ESTADO DE PUBLICACIÓN
+            // FECHA Y ESTADO DE PUBLICACI脫N
             // =====================================
             const fecha = document.createElement("small");
             fecha.className = "text-muted d-block mb-3";
@@ -411,14 +431,14 @@ async function cargarAvisos() {
 
             if (estaProgramado) {
                 estado.className = "badge bg-warning text-dark d-block mb-2";
-                estado.textContent = "⏳ Programado";
+                estado.textContent = "鈴?Programado";
 
-                fecha.textContent = "Publicación prevista: " +
+                fecha.textContent = "Publicaci贸n prevista: " +
                     convertirFechaCanarias(aviso.programado_at) +
                     " (hora de Canarias)";
             } else {
                 estado.className = "badge bg-success d-block mb-2";
-                estado.textContent = "✓ Publicado";
+                estado.textContent = "鉁?Publicado";
 
                 fecha.textContent = "Publicado: " +
                     (convertirFechaCanarias(aviso.publicado_at) || "Sin fecha") +
@@ -435,13 +455,13 @@ async function cargarAvisos() {
             const editar = document.createElement("button");
             editar.type = "button";
             editar.className = "btn btn-sm btn-primary flex-fill";
-            editar.textContent = "✏️ Editar";
+            editar.textContent = "鉁忥笍 Editar";
             editar.addEventListener("click", () => iniciarEdicion(aviso.id));
 
             const eliminar = document.createElement("button");
             eliminar.type = "button";
             eliminar.className = "btn btn-sm btn-danger flex-fill";
-            eliminar.textContent = "🗑 Eliminar";
+            eliminar.textContent = "馃棏 Eliminar";
             eliminar.addEventListener("click", () => eliminarAviso(aviso.id));
 
             controles.appendChild(editar);
@@ -460,6 +480,7 @@ async function cargarAvisos() {
         mostrarMensaje("No se pudieron cargar los avisos.", "danger");
     }
 }
+
 
 
 
@@ -536,6 +557,14 @@ function iniciarEdicion(id) {
     }
 
     // =====================================
+    // RECUPERAR IMAGEN DEL AVISO
+    // =====================================
+    // Limpiar cualquier archivo seleccionado anteriormente.
+    // La imagen existente se conserva en aviso.imagen_url
+    // y guardarAviso() la mantendrá si no se elige otra.
+    document.getElementById("imagenAviso").value = "";
+
+    // =====================================
     // RECUPERAR FECHA PROGRAMADA
     // =====================================
     const campoProgramacion =
@@ -610,6 +639,7 @@ function iniciarEdicion(id) {
     editorTitulo.focus();
 }
 
+
 function cancelarEdicion() {
     avisoEnEdicion = null;
 
@@ -619,6 +649,9 @@ function cancelarEdicion() {
 
     // Limpiar la fecha de programación.
     document.getElementById("programado_at").value = "";
+
+    // Limpiar la imagen seleccionada.
+    document.getElementById("imagenAviso").value = "";
 
     // Restablecer el modo de publicación.
     publicarAhora.checked = true;
@@ -649,6 +682,9 @@ async function guardarAviso() {
 
     const fechaProgramada =
         document.getElementById("programado_at").value;
+
+    const archivoImagen =
+        document.getElementById("imagenAviso").files[0];
 
     // =====================================
     // VALIDAR CAMPOS OBLIGATORIOS
@@ -752,8 +788,6 @@ async function guardarAviso() {
         ? (fechaProgramada || null)
         : null;
 
-    // Exigir fecha únicamente cuando se programa
-    // un aviso nuevo o uno que todavía está pendiente.
     if (
         programarPublicacion.checked &&
         !avisoYaPublicado &&
@@ -767,8 +801,7 @@ async function guardarAviso() {
     }
 
     if (avisoYaPublicado) {
-        // Conservar exactamente la fecha original
-        // cuando se edita un aviso ya publicado.
+        // Conservar exactamente la fecha original.
         programadoAt = fechaOriginal
             ? fechaOriginal.toISOString()
             : null;
@@ -779,7 +812,6 @@ async function guardarAviso() {
         fechaOriginal &&
         fechaProgramada
     ) {
-        // Recuperar la fecha original en hora de Canarias.
         const partes = new Intl.DateTimeFormat("en-GB", {
             timeZone: "Atlantic/Canary",
             year: "numeric",
@@ -799,8 +831,7 @@ async function guardarAviso() {
             `${obtener("year")}-${obtener("month")}-${obtener("day")}T` +
             `${obtener("hour")}:${obtener("minute")}`;
 
-        // Si la fecha no ha cambiado, conservar
-        // el instante original con precisión completa.
+        // Mantener la precisión de la fecha original.
         if (fechaProgramada === fechaOriginalCanarias) {
             programadoAt = fechaOriginal.toISOString();
         }
@@ -819,6 +850,76 @@ async function guardarAviso() {
     botonGuardar.disabled = true;
 
     try {
+        // =====================================
+        // SUBIR IMAGEN OPCIONAL
+        // =====================================
+        // Al editar sin seleccionar otra imagen,
+        // conservar la que ya tiene el aviso.
+        let imagenUrl = avisoOriginal?.imagen_url || null;
+
+        if (archivoImagen) {
+            const formatosPermitidos = [
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+            ];
+
+            if (!formatosPermitidos.includes(archivoImagen.type)) {
+                throw new Error(
+                    "Solo se permiten imágenes JPG, PNG o WebP."
+                );
+            }
+
+            if (archivoImagen.size > 5 * 1024 * 1024) {
+                throw new Error(
+                    "La imagen supera el límite de 5 MB."
+                );
+            }
+
+            const formularioImagen = new FormData();
+            formularioImagen.append("imagen", archivoImagen);
+
+            const respuestaImagen = await fetch(
+                "/avisos/subir-imagen",
+                {
+                    method: "POST",
+                    body: formularioImagen
+                }
+            );
+
+            if (!respuestaImagen.ok) {
+                let detalle = "No se pudo subir la imagen.";
+
+                try {
+                    const error = await respuestaImagen.json();
+
+                    if (typeof error.detail === "string") {
+                        detalle = error.detail;
+                    }
+                } catch (_) {
+                    // Mantener el mensaje general.
+                }
+
+                throw new Error(detalle);
+            }
+
+            const resultadoImagen = await respuestaImagen.json();
+
+            if (
+                !resultadoImagen.imagen_url ||
+                typeof resultadoImagen.imagen_url !== "string"
+            ) {
+                throw new Error(
+                    "El servidor no devolvió una dirección de imagen válida."
+                );
+            }
+
+            imagenUrl = resultadoImagen.imagen_url;
+        }
+
+        // =====================================
+        // GUARDAR AVISO
+        // =====================================
         const res = await fetch(url, {
             method: metodo,
             headers: {
@@ -828,7 +929,8 @@ async function guardarAviso() {
                 titulo: titulo,
                 cuerpo: cuerpo,
                 programado_at: programadoAt,
-                parroquia_id: null
+                parroquia_id: null,
+                imagen_url: imagenUrl
             })
         });
 
@@ -878,9 +980,6 @@ async function guardarAviso() {
     }
 }
 
-
-
-
 async function eliminarAviso(id) {
     const aviso = avisosActuales.find(
         elemento => elemento.id === id
@@ -891,7 +990,7 @@ async function eliminarAviso(id) {
     }
 
     const confirmado = confirm(
-        "¿Seguro que deseas eliminar este aviso?\n\n" +
+        "驴Seguro que deseas eliminar este aviso?\n\n" +
         aviso.titulo
     );
 
