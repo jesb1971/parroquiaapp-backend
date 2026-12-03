@@ -133,6 +133,31 @@ with engine.begin() as conexion:
 
 
 # =====================================
+# MIGRACIÓN: ACTIVIDADES PARROQUIALES
+# =====================================
+
+with engine.begin() as conexion:
+    columnas = {
+        columna["name"]
+        for columna in inspect(conexion).get_columns(
+            "notificaciones_generales"
+        )
+    }
+
+    if "fecha_actividad" not in columnas:
+        conexion.execute(text(
+            "ALTER TABLE notificaciones_generales "
+            "ADD COLUMN fecha_actividad DATE"
+        ))
+
+    if "finaliza_at" not in columnas:
+        conexion.execute(text(
+            "ALTER TABLE notificaciones_generales "
+            "ADD COLUMN finaliza_at DATETIME"
+        ))
+
+
+# =====================================
 # ROUTERS
 # =====================================
 

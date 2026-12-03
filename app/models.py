@@ -522,6 +522,8 @@ class NotificacionGeneral(Base):
     destino = Column(String(200), nullable=False, default="/")
 
     imagen_url = Column(String(500), nullable=True)
+    fecha_actividad = Column(Date, nullable=True)
+    finaliza_at = Column(DateTime, nullable=True)
 
     programado_at = Column(DateTime, nullable=False, index=True)
 
