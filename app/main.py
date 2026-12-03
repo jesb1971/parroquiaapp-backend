@@ -433,6 +433,25 @@ def app_home(request: Request):
             })
 
         # =====================================
+        # ACTIVIDADES PARROQUIALES VIGENTES
+        # =====================================
+
+        hoy_canarias = ahora_canarias.date()
+
+        actividades_hoy = (
+            db.query(NotificacionGeneral)
+            .filter(
+                NotificacionGeneral.fecha_actividad <= hoy_canarias,
+                NotificacionGeneral.finaliza_at > instante
+            )
+            .order_by(
+                NotificacionGeneral.fecha_actividad.asc(),
+                NotificacionGeneral.id.asc()
+            )
+            .all()
+        )
+
+        # =====================================
         # MOSTRAR PANTALLA PRINCIPAL
         # =====================================
         return templates.TemplateResponse(
@@ -440,6 +459,7 @@ def app_home(request: Request):
             {
                 "request": request,
                 "destacados": destacados,
+                "actividades_hoy": actividades_hoy,
                 "color_borde": color_borde,
                 "color_liturgico": nombre_color,
                 "celebracion_hoy": liturgia_hoy.get(
@@ -451,7 +471,56 @@ def app_home(request: Request):
     finally:
         db.close()
 
-        
+# =====================================
+# DETALLE PÚBLICO DE ACTIVIDAD
+# =====================================
+
+@app.get("/actividad/{actividad_id}", response_class=HTMLResponse)
+def detalle_actividad(request: Request, actividad_id: int):
+
+    from fastapi import HTTPException
+    from zoneinfo import ZoneInfo
+
+    with SessionLocal() as db:
+        actividad = db.query(NotificacionGeneral).filter(
+            NotificacionGeneral.id == actividad_id,
+            NotificacionGeneral.fecha_actividad.isnot(None),
+            NotificacionGeneral.finaliza_at.isnot(None)
+        ).first()
+
+        if actividad is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Actividad no encontrada."
+            )
+
+        ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+
+        if actividad.finaliza_at <= ahora:
+            raise HTTPException(
+                status_code=404,
+                detail="Esta actividad ya ha finalizado."
+            )
+
+        fecha_actividad = actividad.fecha_actividad.strftime("%d/%m/%Y")
+
+        finalizacion_canarias = actividad.finaliza_at.replace(
+            tzinfo=timezone.utc
+        ).astimezone(ZoneInfo("Atlantic/Canary"))
+
+        hora_finalizacion = finalizacion_canarias.strftime(
+            "%d/%m/%Y a las %H:%M"
+        )
+
+        return templates.TemplateResponse(
+            "actividad_detalle.html",
+            {
+                "request": request,
+                "actividad": actividad,
+                "fecha_actividad": fecha_actividad,
+                "hora_finalizacion": hora_finalizacion
+            }
+        )
 
 # =====================================
 # MENÚ PRINCIPAL DE LOS FELIGRESES

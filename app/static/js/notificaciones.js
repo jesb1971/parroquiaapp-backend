@@ -205,9 +205,14 @@ document.addEventListener("DOMContentLoaded", function () {
 				"/reflexiones-publicas"
             ];
 
-            if (destinosPermitidos.includes(destino)) {
-                window.location.assign(destino);
-            }
+            const esActividad = (
+				typeof destino === "string" &&
+				/^\/actividad\/[1-9]\d*$/.test(destino)
+			);
+
+			if (destinosPermitidos.includes(destino) || esActividad) {
+				window.location.assign(destino);
+			}
 
         }
     );

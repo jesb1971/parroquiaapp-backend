@@ -3,7 +3,7 @@
 # NOTIFICACIONES PUSH - PARROQUIAAPP
 # =====================================
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from zoneinfo import ZoneInfo
 import re
 
@@ -167,6 +167,8 @@ class NotificacionDatos(BaseModel):
     tipo_envio: str = Field(default="ahora")
     programado_at: str | None = None
     imagen_url: str | None = None
+    fecha_actividad: date | None = None
+    finaliza_at: str | None = None
 
     csrf_token: str = Field(min_length=1)
     csrf_firma: str = Field(min_length=1)
@@ -335,6 +337,32 @@ def convertir_programacion_utc(fecha_texto: str) -> datetime:
 
 
 
+def convertir_fecha_actividad_utc(fecha_texto: str) -> datetime:
+    """Convierte una fecha local canaria a UTC sin exigir que sea futura."""
+    try:
+        fecha_local = datetime.fromisoformat(fecha_texto)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="Fecha de finalización no válida.")
+
+    if fecha_local.tzinfo is not None:
+        raise HTTPException(status_code=400, detail="Introduce la hora local de Canarias.")
+
+    zona = ZoneInfo("Atlantic/Canary")
+    posibilidades = set()
+    for fold in (0, 1):
+        candidata = fecha_local.replace(tzinfo=zona, fold=fold)
+        utc = candidata.astimezone(timezone.utc)
+        if utc.astimezone(zona).replace(tzinfo=None) == fecha_local:
+            posibilidades.add(utc)
+
+    if len(posibilidades) != 1:
+        raise HTTPException(
+            status_code=400,
+            detail="La hora de finalización es inexistente o ambigua por el cambio horario."
+        )
+    return posibilidades.pop().replace(tzinfo=None)
+
+
 # =====================================
 # ENVIAR NOTIFICACIONES DESDE ADMIN
 # =====================================
@@ -369,15 +397,40 @@ def enviar_notificacion_admin(
         )
 
     # =====================================
-    # VALIDAR DESTINO
+    # VALIDAR DESTINO Y FECHAS DE ACTIVIDAD
     # =====================================
 
-    destinos_permitidos = {
-        "/",
-        "/oracion-del-dia"
-    }
+    es_actividad = datos.fecha_actividad is not None or datos.finaliza_at is not None
+    fecha_actividad = None
+    finaliza_at = None
 
-    if destino not in destinos_permitidos:
+    if es_actividad:
+        if datos.fecha_actividad is None or not datos.finaliza_at:
+            raise HTTPException(
+                status_code=400,
+                detail="Indica la fecha de la actividad y su finalización."
+            )
+
+        fecha_actividad = datos.fecha_actividad
+        finaliza_at = convertir_fecha_actividad_utc(datos.finaliza_at)
+        ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+        if finaliza_at <= ahora:
+            raise HTTPException(status_code=400, detail="La actividad ya ha finalizado.")
+
+        # La fecha de finalización debe corresponder al día de la
+        # actividad o a uno posterior, en horario de Canarias.
+        final_canarias = finaliza_at.replace(tzinfo=timezone.utc).astimezone(
+            ZoneInfo("Atlantic/Canary")
+        ).date()
+        if final_canarias < fecha_actividad:
+            raise HTTPException(
+                status_code=400,
+                detail="La finalización no puede preceder a la actividad."
+            )
+
+        # El destino definitivo se asigna al crear el registro.
+        destino = "/"
+    elif destino not in {"/", "/oracion-del-dia"}:
         raise HTTPException(
             status_code=400,
             detail="Destino de notificación no permitido."
@@ -425,16 +478,27 @@ def enviar_notificacion_admin(
             datos.programado_at
         )
 
+        if es_actividad and fecha_utc >= finaliza_at:
+            raise HTTPException(
+                status_code=400,
+                detail="El recordatorio debe enviarse antes de finalizar la actividad."
+            )
+
         nueva_notificacion = models.NotificacionGeneral(
             titulo=titulo,
             mensaje=mensaje,
             destino=destino,
             imagen_url=imagen_url,
+            fecha_actividad=fecha_actividad,
+            finaliza_at=finaliza_at,
             programado_at=fecha_utc,
             estado="pendiente"
         )
 
         db.add(nueva_notificacion)
+        db.flush()
+        if es_actividad:
+            nueva_notificacion.destino = f"/actividad/{nueva_notificacion.id}"
         db.commit()
 
         return {
@@ -443,6 +507,27 @@ def enviar_notificacion_admin(
             "enviados": 0,
             "fallidos": 0
         }
+
+    # Registrar también las actividades de envío inmediato para
+    # que puedan consultarse desde la pantalla principal.
+    if es_actividad:
+        nueva_notificacion = models.NotificacionGeneral(
+            titulo=titulo,
+            mensaje=mensaje,
+            destino="/",
+            imagen_url=imagen_url,
+            fecha_actividad=fecha_actividad,
+            finaliza_at=finaliza_at,
+            programado_at=datetime.now(timezone.utc).replace(tzinfo=None),
+            estado="procesando",
+            intentos=1,
+            iniciado_at=datetime.now(timezone.utc).replace(tzinfo=None)
+        )
+        db.add(nueva_notificacion)
+        db.flush()
+        destino = f"/actividad/{nueva_notificacion.id}"
+        nueva_notificacion.destino = destino
+        db.commit()
 
     # =====================================
     # OBTENER DISPOSITIVOS ACTIVOS
@@ -455,6 +540,10 @@ def enviar_notificacion_admin(
     )
 
     if not dispositivos:
+        if es_actividad:
+            nueva_notificacion.estado = "enviada"
+            nueva_notificacion.enviado_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            db.commit()
         return {
             "mensaje": "No hay dispositivos registrados.",
             "enviados": 0,
@@ -476,13 +565,34 @@ def enviar_notificacion_admin(
         else None
     )
 
-    resultado = enviar_notificaciones_multiples(
-        tokens,
-        titulo,
-        mensaje,
-        destino=destino,
-        imagen_url=imagen_firebase
-    )
+    try:
+        resultado = enviar_notificaciones_multiples(
+            tokens,
+            titulo,
+            mensaje,
+            destino=destino,
+            imagen_url=imagen_firebase
+        )
+    except Exception as error:
+        # El resultado de Firebase puede ser incierto si se interrumpe
+        # el envío. No reintentar automáticamente: evitar duplicados.
+        db.rollback()
+        if es_actividad:
+            registro = db.get(models.NotificacionGeneral, nueva_notificacion.id)
+            if registro is not None:
+                registro.estado = "revision"
+                registro.ultimo_error = (
+                    "Envío inmediato interrumpido o sin confirmación: "
+                    + str(error)[:400]
+                )[:500]
+                db.commit()
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "No se pudo confirmar el envío. "
+                "Comprueba el estado antes de intentar repetirlo."
+            )
+        ) from error
 
     # =====================================
     # DESACTIVAR TOKENS INVÁLIDOS
@@ -502,6 +612,15 @@ def enviar_notificacion_admin(
             )
         )
 
+        db.commit()
+
+    if es_actividad:
+        nueva_notificacion.enviados = resultado["enviados"]
+        nueva_notificacion.fallidos = resultado["fallidos"]
+        nueva_notificacion.estado = (
+            "enviada" if resultado["fallidos"] == 0 else "parcial"
+        )
+        nueva_notificacion.enviado_at = datetime.now(timezone.utc).replace(tzinfo=None)
         db.commit()
 
     return {

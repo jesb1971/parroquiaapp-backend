@@ -1,394 +1,300 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestión de Notificaciones | Parroquia Cruz del Señor</title>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body {
-            background: #f4f7fb;
-        }
-
-        .contenedor {
-            max-width: 750px;
-        }
-
-        .cabecera {
-            color: #1d4ed8;
-        }
-
-        .card {
-            border: none;
-            border-radius: 14px;
-        }
+        .oculto { display: none !important; }
+        .imagen-previa { max-width: 100%; max-height: 360px; object-fit: contain; }
     </style>
 </head>
+<body class="bg-gray-100 text-gray-800">
+<div class="max-w-2xl mx-auto p-4">
+    <header class="bg-blue-700 text-white p-4 rounded-2xl mb-6 flex justify-between items-center gap-3">
+        <a href="/admin" class="bg-white text-blue-700 px-4 py-2 rounded-lg font-semibold whitespace-nowrap">← Volver</a>
+        <h1 class="text-xl font-bold text-right">Gestión de Notificaciones</h1>
+    </header>
 
-<body>
+    <section class="bg-white rounded-2xl shadow-lg p-6 mb-6">
+        <h2 class="text-lg font-bold mb-3" id="tituloSeccion">Nueva notificación</h2>
+        <p class="text-sm text-gray-600 mb-5" id="descripcionTipo">Selecciona el tipo de notificación.</p>
+        <fieldset class="mb-5 border border-blue-200 rounded-xl p-4 bg-blue-50">
+            <legend class="font-bold text-blue-900 px-2">Tipo de notificación</legend>
+            <div class="flex flex-col gap-3 mt-2">
+                <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tipo_notificacion" value="general" checked class="accent-blue-700"><span>Notificación general</span></label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tipo_notificacion" value="actividad" class="accent-blue-700"><span>Recordatorio de actividad</span></label>
+            </div>
+        </fieldset>
+        <div id="mensajeEstado" class="oculto rounded-lg px-4 py-3 mb-4" role="alert" aria-live="polite"></div>
 
-<div class="container contenedor py-4">
+        <form id="formularioNotificacion">
+            <input type="hidden" id="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" id="csrf_firma" value="{{ csrf_firma }}">
 
-    <h2 class="text-center cabecera mb-4">
-        🔔 Gestión de Notificaciones
-    </h2>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body p-4">
-
-            <h5 class="mb-3">
-                Enviar notificación a los feligreses
-            </h5>
-
-            <div class="alert alert-info">
-                Las notificaciones permiten comunicar
-                avisos importantes, noticias y actividades
-                de la parroquia a los dispositivos registrados.
+            <div class="mb-4">
+                <label for="titulo" class="block font-semibold mb-1">Título</label>
+                <input type="text" id="titulo" maxlength="100" required class="w-full border rounded-lg p-3" placeholder="Ej. Charla y Hora Santa">
             </div>
 
-            <form id="formularioNotificacion">
+            <div class="mb-4">
+                <label for="mensaje" class="block font-semibold mb-1">Mensaje</label>
+                <textarea id="mensaje" rows="4" maxlength="500" required class="w-full border rounded-lg p-3" placeholder="Escribe un recordatorio breve para los feligreses..."></textarea>
+                <p class="text-xs text-gray-500 mt-1">Máximo 500 caracteres.</p>
+            </div>
 
-                <!-- PROTECCIÓN CSRF -->
-                <input
-                    type="hidden"
-                    id="csrf_token"
-                    name="csrf_token"
-                    value="{{ csrf_token }}"
-                >
+            <fieldset id="bloqueDestino" class="mb-4 border border-gray-200 rounded-xl p-4">
+                <legend class="font-semibold px-2">Pantalla que se abrirá</legend>
+                <div class="flex flex-col gap-3 mt-2">
+                    <label class="flex items-center gap-2"><input type="radio" name="destino" value="/" checked class="accent-blue-700">Pantalla principal</label>
+                    <label class="flex items-center gap-2"><input type="radio" name="destino" value="/oracion-del-dia" class="accent-blue-700">Oración del Día</label>
+                </div>
+            </fieldset>
+            <div class="mb-4">
+                <label for="imagen_notificacion" class="block font-semibold mb-1"><span id="etiquetaImagen">Imagen (opcional)</span></label>
+                <input type="file" id="imagen_notificacion" accept="image/jpeg,image/png,image/webp" class="w-full border rounded-lg p-3 bg-white">
+                <p class="text-xs text-gray-500 mt-1">JPG, PNG o WebP; máximo 5 MB. En actividades, el cartel es obligatorio.</p>
+                <img id="imagenPrevia" class="imagen-previa oculto rounded-lg border mt-3" alt="Vista previa del cartel">
+            </div>
 
-                <input
-                    type="hidden"
-                    id="csrf_firma"
-                    name="csrf_firma"
-                    value="{{ csrf_firma }}"
-                >
+            <div id="bloqueActividad" class="oculto">
+            <div class="mb-4">
+                <label for="fecha_actividad" class="block font-semibold mb-1">Fecha de celebración (Canarias)</label>
+                <input type="date" id="fecha_actividad" class="w-full border rounded-lg p-3 bg-white">
+            </div>
 
-                <!-- DESTINO DE LA NOTIFICACIÓN -->
-                <div class="mb-3">
-                    <label for="destino" class="form-label">
-                        Destino de la notificación
+            <div class="mb-5">
+                <label for="finaliza_at" class="block font-semibold mb-1">Fecha y hora de finalización (Canarias)</label>
+                <input type="datetime-local" id="finaliza_at" class="w-full border rounded-lg p-3 bg-white">
+                <p class="text-xs text-gray-500 mt-1">Al llegar esta hora, el cartel dejará de mostrarse en la pantalla principal.</p>
+            </div>
+
+            </div>
+            <fieldset class="mb-5 border border-blue-200 rounded-xl p-4 bg-blue-50">
+                <legend class="font-bold text-blue-900 px-2">¿Cuándo se enviará la notificación?</legend>
+                <div class="flex flex-col gap-3 mt-2">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="tipo_envio" value="ahora" checked class="accent-blue-700">
+                        <span>Enviar ahora</span>
                     </label>
-
-                    <select id="destino" class="form-select" required>
-                        <option value="/">Pantalla principal</option>
-                        <option value="/oracion-del-dia">Oración del día</option>
-                    </select>
-
-                    <div class="form-text">
-                        Selecciona la pantalla que se abrirá
-                        cuando el usuario pulse la notificación.
-                    </div>
-                </div>
-
-                <!-- TÍTULO -->
-                <div class="mb-3">
-                    <label for="titulo" class="form-label">
-                        Título de la notificación
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="tipo_envio" value="programar" class="accent-blue-700">
+                        <span>Programar envío</span>
                     </label>
-
-                    <input
-                        type="text"
-                        id="titulo"
-                        class="form-control"
-                        maxlength="100"
-                        placeholder="Ej. Parroquia Cruz del Señor"
-                        required
-                    >
                 </div>
-
-                <!-- PROGRAMACIÓN DE LA NOTIFICACIÓN -->
-                <div class="mb-3">
-                    <label for="tipo_envio" class="form-label">
-                        Tipo de envío
-                    </label>
-
-                    <select id="tipo_envio" class="form-select" required>
-                        <option value="ahora">Enviar ahora</option>
-                        <option value="programar">Programar envío</option>
-                    </select>
+                <div id="bloque_programacion" class="oculto mt-4">
+                    <label for="programado_at" class="block font-semibold mb-1">Fecha y hora del envío (Canarias)</label>
+                    <input type="datetime-local" id="programado_at" class="w-full border rounded-lg p-3 bg-white">
                 </div>
+            </fieldset>
 
-                <div
-                    id="bloque_programacion"
-                    class="mb-3"
-                    style="display:none;"
-                >
-                    <label for="programado_at" class="form-label">
-                        Fecha y hora de envío (Canarias)
-                    </label>
-
-                    <input
-                        type="datetime-local"
-                        id="programado_at"
-                        class="form-control"
-                    >
-                </div>
-
-                <!-- IMAGEN OPCIONAL -->
-                <div class="mb-3">
-                    <label for="imagen_notificacion" class="form-label">
-                        Imagen de la notificación (opcional)
-                    </label>
-
-                    <input
-                        type="file"
-                        id="imagen_notificacion"
-                        class="form-control"
-                        accept="image/jpeg,image/png,image/webp"
-                    >
-
-                    <div class="form-text">
-                        Puedes adjuntar un cartel o una imagen
-                        de la actividad parroquial.
-                        Formatos admitidos: JPG, PNG y WebP.
-                        Tamaño máximo: 5 MB.
-                    </div>
-                </div>
-
-                <!-- MENSAJE -->
-                <div class="mb-3">
-                    <label for="mensaje" class="form-label">
-                        Mensaje
-                    </label>
-
-                    <textarea
-                        id="mensaje"
-                        class="form-control"
-                        rows="5"
-                        maxlength="500"
-                        placeholder="Escribe aquí el mensaje para los feligreses..."
-                        required
-                    ></textarea>
-
-                    <div class="form-text">
-                        Máximo 500 caracteres.
-                    </div>
-                </div>
-
-                <div class="alert alert-warning">
-                    Las notificaciones se enviarán a todos
-                    los dispositivos registrados y activos.
-                    Comprueba el contenido antes de confirmar.
-                </div>
-
-                <!-- BOTÓN DE ENVÍO -->
-                <button
-                    type="submit"
-                    id="botonEnviar"
-                    class="btn btn-primary w-100"
-                >
-                    🔔 Enviar notificación
-                </button>
-
-            </form>
-
-        </div>
-    </div>
-
-    <div class="text-center">
-        <a href="/admin" class="btn btn-outline-secondary">
-            ←Volver al panel de administración
-        </a>
-    </div>
-
+            <p class="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4">Comprueba todos los datos antes de confirmar: el envío llegará a los dispositivos registrados y activos.</p>
+            <button type="submit" id="botonEnviar" class="bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 rounded-xl font-bold w-full">Enviar recordatorio</button>
+        </form>
+    </section>
 </div>
-
-<!-- =====================================
-     ENVÍO DE NOTIFICACIONES
-===================================== -->
-
 <script>
 "use strict";
+(function () {
+    const formulario = document.getElementById("formularioNotificacion");
+    const boton = document.getElementById("botonEnviar");
+    const mensajeEstado = document.getElementById("mensajeEstado");
+    const imagenInput = document.getElementById("imagen_notificacion");
+    const imagenPrevia = document.getElementById("imagenPrevia");
+    const programadoInput = document.getElementById("programado_at");
+    const bloqueProgramacion = document.getElementById("bloque_programacion");
+    let urlPrevia = null;
+    let enviando = false;
+    const bloqueActividad = document.getElementById("bloqueActividad");
+    const bloqueDestino = document.getElementById("bloqueDestino");
+    const fechaActividadInput = document.getElementById("fecha_actividad");
+    const finalizaInput = document.getElementById("finaliza_at");
+    const etiquetaImagen = document.getElementById("etiquetaImagen");
 
-document.getElementById("tipo_envio")
-    .addEventListener("change", function () {
+    function esActividad() {
+        return document.querySelector('input[name="tipo_notificacion"]:checked').value === "actividad";
+    }
 
-        const programar = this.value === "programar";
-        const bloque = document.getElementById("bloque_programacion");
-        const fecha = document.getElementById("programado_at");
-
-        bloque.style.display = programar ? "block" : "none";
-        fecha.required = programar;
-
-        if (!programar) {
-            fecha.value = "";
+    function actualizarTipo() {
+        const actividad = esActividad();
+        bloqueActividad.classList.toggle("oculto", !actividad);
+        bloqueDestino.classList.toggle("oculto", actividad);
+        fechaActividadInput.required = actividad;
+        finalizaInput.required = actividad;
+        imagenInput.required = actividad;
+        etiquetaImagen.textContent = actividad ? "Cartel de la actividad" : "Imagen (opcional)";
+        document.getElementById("tituloSeccion").textContent = actividad ? "Nueva actividad parroquial" : "Nueva notificación general";
+        document.getElementById("descripcionTipo").textContent = actividad
+            ? "El cartel aparecerá desde las 00:00 del día de celebración hasta su finalización."
+            : "Envía un mensaje a los dispositivos registrados sin crear una actividad.";
+        if (!actividad) {
+            fechaActividadInput.value = "";
+            finalizaInput.value = "";
         }
+        actualizarModo();
+    }
+
+    document.querySelectorAll('input[name="tipo_notificacion"]').forEach(function (opcion) {
+        opcion.addEventListener("change", actualizarTipo);
     });
 
-document.getElementById("formularioNotificacion")
-    .addEventListener("submit", async function (evento) {
+    function mostrarMensaje(texto, tipo) {
+        mensajeEstado.className = "rounded-lg px-4 py-3 mb-4 " +
+            (tipo === "error" ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800");
+        mensajeEstado.textContent = texto;
+    }
 
+    function modoEnvio() {
+        return document.querySelector('input[name="tipo_envio"]:checked').value;
+    }
+
+    function actualizarModo() {
+        const programar = modoEnvio() === "programar";
+        bloqueProgramacion.classList.toggle("oculto", !programar);
+        programadoInput.required = programar;
+        if (!programar) programadoInput.value = "";
+        boton.textContent = programar ? "Programar notificación" : "Enviar notificación";
+    }
+
+    document.querySelectorAll('input[name="tipo_envio"]').forEach(function (opcion) {
+        opcion.addEventListener("change", actualizarModo);
+    });
+
+    function limpiarPrevia() {
+        if (urlPrevia) URL.revokeObjectURL(urlPrevia);
+        urlPrevia = null;
+        imagenPrevia.removeAttribute("src");
+        imagenPrevia.classList.add("oculto");
+    }
+
+    function validarImagen(archivo) {
+        return !!archivo &&
+            ["image/jpeg", "image/png", "image/webp"].includes(archivo.type) &&
+            archivo.size > 0 && archivo.size <= 5 * 1024 * 1024;
+    }
+
+    imagenInput.addEventListener("change", function () {
+        limpiarPrevia();
+        const archivo = imagenInput.files[0];
+        if (!archivo) return;
+        if (!validarImagen(archivo)) {
+            imagenInput.value = "";
+            mostrarMensaje("Selecciona un cartel JPG, PNG o WebP de hasta 5 MB.", "error");
+            return;
+        }
+        urlPrevia = URL.createObjectURL(archivo);
+        imagenPrevia.src = urlPrevia;
+        imagenPrevia.classList.remove("oculto");
+    });
+
+    async function leerRespuesta(respuesta) {
+        let datos;
+        try { datos = await respuesta.json(); }
+        catch (_) { throw new Error("El servidor devolvió una respuesta no válida."); }
+        if (!respuesta.ok) {
+            throw new Error(typeof datos.detail === "string" ? datos.detail : "No se pudo completar la operación.");
+        }
+        return datos;
+    }
+
+    formulario.addEventListener("submit", async function (evento) {
         evento.preventDefault();
-
-        const boton = document.getElementById("botonEnviar");
+        if (enviando) return;
 
         const titulo = document.getElementById("titulo").value.trim();
         const mensaje = document.getElementById("mensaje").value.trim();
-        const destino = document.getElementById("destino").value;
-
-        const tipo_envio = document.getElementById("tipo_envio").value;
-        const programado_at = document.getElementById("programado_at").value;
-
+        const actividad = esActividad();
+        const fecha_actividad = actividad ? fechaActividadInput.value : null;
+        const finaliza_at = actividad ? finalizaInput.value : null;
+        const destino = actividad ? "/" : document.querySelector('input[name="destino"]:checked').value;
+        const tipo_envio = modoEnvio();
+        const programado_at = tipo_envio === "programar" ? programadoInput.value : null;
         const csrf_token = document.getElementById("csrf_token").value;
         const csrf_firma = document.getElementById("csrf_firma").value;
+        const archivo = imagenInput.files[0];
 
-		const archivoImagen = document.getElementById("imagen_notificacion").files[0];
-
-		if (archivoImagen) {
-			const formatosPermitidos = [
-				"image/jpeg",
-				"image/png",
-				"image/webp"
-			];
-
-			if (!formatosPermitidos.includes(archivoImagen.type)) {
-				alert("Solo se permiten imágenes JPG, PNG o WebP.");
-				return;
-			}
-
-			if (archivoImagen.size > 5 * 1024 * 1024) {
-				alert("La imagen no puede superar los 5 MB.");
-				return;
-			}
-		}
-
-        if (!titulo || !mensaje) {
-            alert("Debes introducir el título y el mensaje.");
+        if (!titulo || !mensaje || (actividad && (!fecha_actividad || !finaliza_at || !validarImagen(archivo))) || (archivo && !validarImagen(archivo))) {
+            mostrarMensaje("Revisa los campos obligatorios y el formato de la imagen.", "error");
+            return;
+        }
+        if (actividad && finaliza_at.slice(0, 10) < fecha_actividad) {
+            mostrarMensaje("La finalización no puede ser anterior a la fecha de celebración.", "error");
+            return;
+        }
+        if (tipo_envio === "programar" && !programado_at) {
+            mostrarMensaje("Selecciona la fecha y hora del envío.", "error");
+            return;
+        }
+        if (tipo_envio === "programar" && new Date(programado_at).getTime() <= Date.now()) {
+            mostrarMensaje("La fecha de envío debe ser futura.", "error");
+            return;
+        }
+        if (actividad && tipo_envio === "programar" && programado_at >= finaliza_at) {
+            mostrarMensaje("El recordatorio debe enviarse antes de finalizar la actividad.", "error");
             return;
         }
 
-        if (tipo_envio === "programar") {
-            if (!programado_at) {
-                alert("Debes seleccionar la fecha y hora de envío.");
-                return;
-            }
+        const pregunta = tipo_envio === "programar"
+            ? "¿Confirmas la programación de esta notificación para los feligreses?"
+            : "¿Confirmas el envío inmediato de esta notificación a los feligreses?";
+        if (!window.confirm(pregunta)) return;
 
-            if (new Date(programado_at).getTime() <= Date.now()) {
-                alert("La fecha y hora deben ser posteriores a la actual.");
-                return;
-            }
-        }
-
-        const confirmacion = tipo_envio === "programar"
-            ? "¿Confirmas que deseas programar esta notificación para los feligreses?"
-            : "¿Confirmas que deseas enviar esta notificación a los feligreses?";
-
-        if (!confirm(confirmacion)) {
-            return;
-        }
-
+        enviando = true;
         boton.disabled = true;
-        boton.textContent = tipo_envio === "programar"
-            ? "Programando notificación..."
-            : "Enviando notificación...";
-
         try {
-
             let imagen_url = null;
-
-            if (archivoImagen) {
+            if (archivo) {
                 boton.textContent = "Subiendo imagen...";
-
-                const datosImagen = new FormData();
-                datosImagen.append("imagen", archivoImagen);
-                datosImagen.append("csrf_token", csrf_token);
-                datosImagen.append("csrf_firma", csrf_firma);
-
-                const respuestaImagen = await fetch(
-                    "/notificaciones/subir-imagen",
-                    {
-                        method: "POST",
-                        credentials: "same-origin",
-                        body: datosImagen
-                    }
-                );
-
-                const resultadoImagen = await respuestaImagen.json();
-
-                if (!respuestaImagen.ok || !resultadoImagen.imagen_url) {
-                    throw new Error(
-                        typeof resultadoImagen.detail === "string"
-                            ? resultadoImagen.detail
-                            : "No se pudo subir la imagen."
-                    );
-                }
-
-                imagen_url = resultadoImagen.imagen_url;
-                boton.textContent = tipo_envio === "programar"
-                    ? "Programando notificación..."
-                    : "Enviando notificación...";
+                const formularioImagen = new FormData();
+                formularioImagen.append("imagen", archivo);
+                formularioImagen.append("csrf_token", csrf_token);
+                formularioImagen.append("csrf_firma", csrf_firma);
+                const respuestaImagen = await fetch("/notificaciones/subir-imagen", {
+                    method: "POST", credentials: "same-origin", body: formularioImagen
+                });
+                const imagen = await leerRespuesta(respuestaImagen);
+                if (!imagen.imagen_url) throw new Error("No se recibió la dirección de la imagen.");
+                imagen_url = imagen.imagen_url;
             }
 
+            boton.textContent = tipo_envio === "programar" ? "Programando..." : "Enviando...";
             const respuesta = await fetch("/notificaciones/enviar", {
                 method: "POST",
                 credentials: "same-origin",
-                headers: {
-                    "Content-Type": "application/json"
-                },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    titulo,
-                    mensaje,
-                    destino,
-                    tipo_envio,
-                    imagen_url,
-                    programado_at: tipo_envio === "programar"
-                        ? programado_at
-                        : null,
-                    csrf_token,
-                    csrf_firma
+                    titulo, mensaje, destino, tipo_envio, programado_at,
+                    fecha_actividad, finaliza_at, imagen_url,
+                    csrf_token, csrf_firma
                 })
             });
-
-            const resultado = await respuesta.json();
-
-            if (!respuesta.ok) {
-                throw new Error(
-                    typeof resultado.detail === "string"
-                        ? resultado.detail
-                        : "No se pudo procesar la notificación."
-                );
-            }
-
-            if (resultado.programada === true) {
-
-                alert(resultado.mensaje);
-
-                document.getElementById("titulo").value = "";
-                document.getElementById("mensaje").value = "";
-                document.getElementById("programado_at").value = "";
-                document.getElementById("imagen_notificacion").value = "";
-
+            const resultado = await leerRespuesta(respuesta);
+            if (resultado.programada) {
+                mostrarMensaje(resultado.mensaje || "Recordatorio programado correctamente.", "exito");
             } else {
-
-                alert(
-                    resultado.mensaje +
-                    "\nEnviados: " + resultado.enviados +
-                    "\nFallidos: " + resultado.fallidos
+                mostrarMensaje(
+                    (resultado.mensaje || "Proceso finalizado.") +
+                    " Enviados: " + (resultado.enviados ?? 0) +
+                    ". Fallidos: " + (resultado.fallidos ?? 0) + ".", "exito"
                 );
-
-                if (resultado.enviados > 0) {
-                    document.getElementById("titulo").value = "";
-                    document.getElementById("mensaje").value = "";
-                    document.getElementById("imagen_notificacion").value = "";
-                }
             }
-
+            if (resultado.programada || (resultado.enviados ?? 0) > 0) {
+                formulario.reset();
+                limpiarPrevia();
+                actualizarTipo();
+            }
         } catch (error) {
-
-            alert("Error: " + error.message);
-
+            mostrarMensaje("Error: " + (error.message || "No se pudo guardar el recordatorio."), "error");
         } finally {
-
+            enviando = false;
             boton.disabled = false;
-            boton.textContent = "🔔 Enviar notificación";
-
+            actualizarModo();
         }
-
     });
-</script>
 
+    actualizarTipo();
+})();
+</script>
 </body>
 </html>
