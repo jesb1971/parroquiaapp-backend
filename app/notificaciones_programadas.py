@@ -4,6 +4,7 @@
 # =====================================
 
 from datetime import datetime, timedelta, timezone
+import re
 
 from sqlalchemy.orm import Session
 
@@ -321,9 +322,13 @@ async def ejecutar_notificaciones_periodicamente():
             await asyncio.to_thread(
                 procesar_notificaciones_oraciones
             )
-            
+
             await asyncio.to_thread(
                 procesar_notificaciones_avisos
+            )
+
+            await asyncio.to_thread(
+                procesar_notificaciones_generales
             )
 
 
@@ -819,7 +824,7 @@ def procesar_notificaciones_oraciones():
 
     finally:
         db.close()
-        
+
 
 # =====================================
 # AVISOS
@@ -851,7 +856,32 @@ def obtener_notificaciones_avisos_pendientes(db: Session):
         )
         .all()
     )
-    
+
+# =====================================
+# OBTENER NOTIFICACIONES GENERALES PENDIENTES
+# =====================================
+
+def obtener_notificaciones_generales_pendientes(db: Session):
+    """
+    Busca las notificaciones generales programadas
+    cuya fecha y hora de envío ya han llegado.
+    No realiza ningún envío.
+    """
+
+    instante = ahora_utc()
+
+    return (
+        db.query(models.NotificacionGeneral)
+        .filter(
+            models.NotificacionGeneral.estado == "pendiente",
+            models.NotificacionGeneral.programado_at <= instante
+        )
+        .order_by(
+            models.NotificacionGeneral.programado_at.asc()
+        )
+        .all()
+    )
+
 
 # =====================================
 # AVISOS
@@ -879,6 +909,40 @@ def reservar_notificacion_aviso(db: Session, notificacion_id: int):
                 models.NotificacionAviso.iniciado_at: instante,
                 models.NotificacionAviso.intentos:
                     models.NotificacionAviso.intentos + 1
+            },
+            synchronize_session=False
+        )
+    )
+
+    db.commit()
+
+    return actualizadas == 1
+
+# =====================================
+# RESERVAR NOTIFICACIÓN GENERAL
+# =====================================
+
+def reservar_notificacion_general(db: Session, notificacion_id: int):
+    """
+    Reserva una notificación general pendiente de forma atómica.
+    Evita que dos procesos la envíen simultáneamente.
+    """
+
+    instante = ahora_utc()
+
+    actualizadas = (
+        db.query(models.NotificacionGeneral)
+        .filter(
+            models.NotificacionGeneral.id == notificacion_id,
+            models.NotificacionGeneral.estado == "pendiente",
+            models.NotificacionGeneral.programado_at <= instante
+        )
+        .update(
+            {
+                models.NotificacionGeneral.estado: "procesando",
+                models.NotificacionGeneral.iniciado_at: instante,
+                models.NotificacionGeneral.intentos:
+                    models.NotificacionGeneral.intentos + 1
             },
             synchronize_session=False
         )
@@ -934,7 +998,212 @@ def registrar_resultado_aviso(
 
     return True
 
+# =====================================
+# REGISTRAR RESULTADO DE NOTIFICACIÓN GENERAL
+# =====================================
 
+def registrar_resultado_general(
+    db: Session,
+    notificacion_id: int,
+    enviados: int,
+    fallidos: int,
+    error: str | None = None
+):
+    """
+    Registra el resultado del envío de una notificación general.
+    No vuelve a enviar la notificación.
+    """
+
+    notificacion = (
+        db.query(models.NotificacionGeneral)
+        .filter(
+            models.NotificacionGeneral.id == notificacion_id,
+            models.NotificacionGeneral.estado == "procesando"
+        )
+        .first()
+    )
+
+    if notificacion is None:
+        return False
+
+    notificacion.enviados = enviados
+    notificacion.fallidos = fallidos
+    notificacion.ultimo_error = error
+
+    notificacion.estado = (
+        "enviada"
+        if fallidos == 0 and error is None
+        else "parcial"
+    )
+
+    notificacion.enviado_at = ahora_utc()
+
+    db.commit()
+
+    return True
+
+
+# =====================================
+# ENVIAR NOTIFICACIÓN GENERAL PROGRAMADA
+# =====================================
+
+def enviar_notificacion_general(db: Session, notificacion_id: int):
+    """
+    Envía una notificación general previamente reservada.
+    Registra el resultado y desactiva los tokens inválidos.
+    """
+
+    notificacion = (
+        db.query(models.NotificacionGeneral)
+        .filter(
+            models.NotificacionGeneral.id == notificacion_id,
+            models.NotificacionGeneral.estado == "procesando"
+        )
+        .first()
+    )
+
+    if notificacion is None:
+        return False
+
+    dispositivos = (
+        db.query(models.DispositivoPush)
+        .filter(models.DispositivoPush.activo.is_(True))
+        .all()
+    )
+
+    tokens = [
+        dispositivo.token
+        for dispositivo in dispositivos
+    ]
+
+    if not tokens:
+        registrar_resultado_general(
+            db, notificacion_id, 0, 0
+        )
+        return True
+
+    # =====================================
+    # PREPARAR IMAGEN OPCIONAL PARA FIREBASE
+    # =====================================
+
+    imagen_url = None
+
+    if notificacion.imagen_url:
+        imagen_url = None
+
+    elif not re.fullmatch(
+        r"/media/notificaciones/[0-9a-f]{32}\.(jpg|png|webp)",
+        notificacion.imagen_url
+    ):
+        registrar_resultado_general(
+            db,
+            notificacion_id,
+            0,
+            0,
+            "Ruta de imagen no permitida."
+        )
+        return False
+
+    else:
+        imagen_url = (
+            "https://parroquiaapp.onrender.com"
+            + notificacion.imagen_url
+        )
+
+    # =====================================
+    # ENVIAR NOTIFICACIÓN
+    # =====================================
+
+    try:
+        resultado = enviar_notificaciones_multiples(
+            tokens,
+            notificacion.titulo,
+            notificacion.mensaje,
+            destino=notificacion.destino,
+            imagen_url=imagen_url
+        )
+
+        if resultado["tokens_invalidos"]:
+            (
+                db.query(models.DispositivoPush)
+                .filter(
+                    models.DispositivoPush.token.in_(
+                        resultado["tokens_invalidos"]
+                    )
+                )
+                .update(
+                    {models.DispositivoPush.activo: False},
+                    synchronize_session=False
+                )
+            )
+
+        registrar_resultado_general(
+            db,
+            notificacion_id,
+            resultado["enviados"],
+            resultado["fallidos"]
+        )
+
+        return True
+
+    except Exception as error:
+        db.rollback()
+
+        registrar_resultado_general(
+            db,
+            notificacion_id,
+            0,
+            len(tokens),
+            str(error)[:500]
+        )
+
+        logger.exception(
+            "Error al enviar notificación general programada."
+        )
+
+        return False
+
+
+# =====================================
+# PROCESAR NOTIFICACIONES GENERALES
+# =====================================
+
+def procesar_notificaciones_generales():
+    """
+    Procesa las notificaciones generales programadas
+    cuya fecha y hora de envío ya han llegado.
+    """
+
+    db = SessionLocal()
+
+    try:
+        # Revisar envíos interrumpidos
+        detectar_envios_generales_interrumpidos(db)
+
+        # Buscar notificaciones pendientes
+        pendientes = obtener_notificaciones_generales_pendientes(db)
+
+        for notificacion in pendientes:
+            notificacion_id = notificacion.id
+
+            # Reservar antes de enviar para evitar duplicados
+            if reservar_notificacion_general(db, notificacion_id):
+                enviar_notificacion_general(
+                    db,
+                    notificacion_id
+                )
+
+    except Exception:
+        db.rollback()
+
+        logger.exception(
+            "Error al procesar notificaciones generales."
+        )
+
+        raise
+
+    finally:
+        db.close()
 
 # =====================================
 # AVISOS
@@ -1097,6 +1366,42 @@ def detectar_envios_avisos_interrumpidos(db: Session):
         .filter(
             models.NotificacionAviso.estado == "procesando",
             models.NotificacionAviso.iniciado_at < limite
+        )
+        .all()
+    )
+
+    for registro in registros:
+        registro.estado = "revision"
+        registro.ultimo_error = (
+            "Envío interrumpido o sin confirmación. "
+            "Requiere revisión antes de repetirlo."
+        )
+
+    if registros:
+        db.commit()
+
+    return len(registros)
+
+# =====================================
+# DETECTAR ENVÍOS GENERALES INTERRUMPIDOS
+# =====================================
+
+def detectar_envios_generales_interrumpidos(db: Session):
+    """
+    Detecta notificaciones generales que llevan más de
+    10 minutos en procesamiento.
+
+    No las reenvía automáticamente para
+    evitar posibles duplicados.
+    """
+
+    limite = ahora_utc() - timedelta(minutes=10)
+
+    registros = (
+        db.query(models.NotificacionGeneral)
+        .filter(
+            models.NotificacionGeneral.estado == "procesando",
+            models.NotificacionGeneral.iniciado_at < limite
         )
         .all()
     )

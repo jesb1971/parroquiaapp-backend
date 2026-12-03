@@ -210,6 +210,20 @@ app.mount(
 )
 
 # =====================================
+# IMÁGENES DE NOTIFICACIONES GENERALES
+# =====================================
+
+NOTIFICACIONES_IMAGENES_DIR = "/var/data/notificaciones/imagenes"
+
+os.makedirs(NOTIFICACIONES_IMAGENES_DIR, exist_ok=True)
+
+app.mount(
+    "/media/notificaciones",
+    StaticFiles(directory=NOTIFICACIONES_IMAGENES_DIR),
+    name="media_notificaciones"
+)
+
+# =====================================
 # AUDIOS DE REFLEXIONES DOMINICALES
 # =====================================
 

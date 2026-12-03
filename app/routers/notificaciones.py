@@ -3,9 +3,13 @@
 # NOTIFICACIONES PUSH - PARROQUIAAPP
 # =====================================
 
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -39,6 +43,96 @@ router = APIRouter(
     tags=["Notificaciones Push"]
 )
 
+# =====================================
+# IMÁGENES DE NOTIFICACIONES GENERALES
+# =====================================
+
+IMAGENES_DIR = Path("/var/data/notificaciones/imagenes")
+
+MAX_IMAGEN_BYTES = 5 * 1024 * 1024
+
+FORMATOS_IMAGEN = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp"
+}
+
+FIRMAS_IMAGEN = {
+    ".jpg": lambda b: b.startswith(b"\xff\xd8\xff"),
+    ".png": lambda b: b.startswith(b"\x89PNG\r\n\x1a\n"),
+    ".webp": lambda b: (
+        b.startswith(b"RIFF") and b[8:12] == b"WEBP"
+    )
+}
+
+# =====================================
+# GUARDAR IMAGEN DE NOTIFICACIÓN
+# =====================================
+
+async def guardar_imagen_notificacion(imagen: UploadFile):
+
+    extension = FORMATOS_IMAGEN.get(imagen.content_type)
+
+    if not extension:
+        raise HTTPException(
+            status_code=400,
+            detail="Solo se permiten imágenes JPG, PNG o WebP."
+        )
+
+    datos = await imagen.read(MAX_IMAGEN_BYTES + 1)
+
+    if len(datos) > MAX_IMAGEN_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="La imagen supera el límite de 5 MB."
+        )
+
+    if not datos or not FIRMAS_IMAGEN[extension](datos):
+        raise HTTPException(
+            status_code=400,
+            detail="El archivo no es una imagen válida."
+        )
+
+    IMAGENES_DIR.mkdir(parents=True, exist_ok=True)
+
+    nombre = f"{uuid4().hex}{extension}"
+    ruta = IMAGENES_DIR / nombre
+
+    try:
+        with open(ruta, "xb") as archivo:
+            archivo.write(datos)
+    except OSError:
+        raise HTTPException(
+            status_code=500,
+            detail="No se pudo guardar la imagen."
+        )
+
+    return f"/media/notificaciones/{nombre}"
+
+# =====================================
+# SUBIR IMAGEN DESDE ADMINISTRACIÓN
+# =====================================
+
+@router.post("/subir-imagen")
+async def subir_imagen_notificacion(
+    request: Request,
+    imagen: UploadFile = File(...),
+    csrf_token: str = Form(...),
+    csrf_firma: str = Form(...),
+    admin: bool = Depends(exigir_administrador)
+):
+    comprobar_seguridad_envio(
+        request,
+        csrf_token,
+        csrf_firma
+    )
+
+    imagen_url = await guardar_imagen_notificacion(imagen)
+
+    return {
+        "imagen_url": imagen_url
+    }
+
 
 # =====================================
 # DATOS DE REGISTRO
@@ -68,6 +162,10 @@ class NotificacionDatos(BaseModel):
         default="/",
         max_length=200
     )
+
+    tipo_envio: str = Field(default="ahora")
+    programado_at: str | None = None
+    imagen_url: str | None = None
 
     csrf_token: str = Field(min_length=1)
     csrf_firma: str = Field(min_length=1)
@@ -179,6 +277,62 @@ def registrar_dispositivo(
         "mensaje": "Dispositivo registrado correctamente."
     }
 
+# =====================================
+# CONVERTIR PROGRAMACIÓN DE CANARIAS A UTC
+# =====================================
+
+def convertir_programacion_utc(fecha_texto: str) -> datetime:
+    try:
+        fecha_local = datetime.fromisoformat(fecha_texto)
+    except (ValueError, TypeError):
+        raise HTTPException(
+            status_code=400,
+            detail="La fecha y hora de programación no son válidas."
+        )
+
+    if fecha_local.tzinfo is not None:
+        raise HTTPException(
+            status_code=400,
+            detail="Introduce la fecha y hora local de Canarias."
+        )
+
+    zona_canarias = ZoneInfo("Atlantic/Canary")
+
+    # Comprobar que la hora existe y no es ambigua
+    opciones = []
+
+    for fold in (0, 1):
+        fecha_zona = fecha_local.replace(
+            tzinfo=zona_canarias,
+            fold=fold
+        )
+
+        fecha_utc = fecha_zona.astimezone(timezone.utc)
+
+        if fecha_utc.astimezone(zona_canarias).replace(
+            tzinfo=None
+        ) == fecha_local:
+            opciones.append(fecha_utc)
+
+    opciones = list(set(opciones))
+
+    if len(opciones) != 1:
+        raise HTTPException(
+            status_code=400,
+            detail="La hora seleccionada es inexistente o ambigua por el cambio horario."
+        )
+
+    fecha_utc = opciones[0]
+
+    if fecha_utc <= datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=400,
+            detail="La fecha y hora deben ser posteriores a la actual."
+        )
+
+    return fecha_utc.replace(tzinfo=None)
+
+
 
 # =====================================
 # ENVIAR NOTIFICACIONES DESDE ADMIN
@@ -201,6 +355,21 @@ def enviar_notificacion_admin(
     titulo = datos.titulo.strip()
     mensaje = datos.mensaje.strip()
     destino = datos.destino.strip()
+    tipo_envio = datos.tipo_envio.strip()
+
+    # =====================================
+    # VALIDAR TIPO DE ENVÍO
+    # =====================================
+
+    if tipo_envio not in {"ahora", "programar"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Tipo de envío no permitido."
+        )
+
+    # =====================================
+    # VALIDAR DESTINO
+    # =====================================
 
     destinos_permitidos = {
         "/",
@@ -213,11 +382,70 @@ def enviar_notificacion_admin(
             detail="Destino de notificación no permitido."
         )
 
+    # =====================================
+    # VALIDAR TÍTULO Y MENSAJE
+    # =====================================
+
     if not titulo or not mensaje:
         raise HTTPException(
             status_code=400,
             detail="El título y el mensaje son obligatorios."
         )
+
+        # =====================================
+    # VALIDAR IMAGEN OPCIONAL
+    # =====================================
+
+    imagen_url = datos.imagen_url
+
+    if imagen_url is not None:
+        if not re.fullmatch(
+            r"/media/notificaciones/[0-9a-f]{32}\.(jpg|png|webp)",
+            imagen_url
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="La imagen de la notificación no es válida."
+            )
+
+    # =====================================
+    # GUARDAR NOTIFICACIÓN PROGRAMADA
+    # =====================================
+
+    if tipo_envio == "programar":
+
+        if not datos.programado_at:
+            raise HTTPException(
+                status_code=400,
+                detail="Debes indicar la fecha y hora de programación."
+            )
+
+        fecha_utc = convertir_programacion_utc(
+            datos.programado_at
+        )
+
+        nueva_notificacion = models.NotificacionGeneral(
+            titulo=titulo,
+            mensaje=mensaje,
+            destino=destino,
+            imagen_url=imagen_url,
+            programado_at=fecha_utc,
+            estado="pendiente"
+        )
+
+        db.add(nueva_notificacion)
+        db.commit()
+
+        return {
+            "mensaje": "Notificación programada correctamente.",
+            "programada": True,
+            "enviados": 0,
+            "fallidos": 0
+        }
+
+    # =====================================
+    # OBTENER DISPOSITIVOS ACTIVOS
+    # =====================================
 
     dispositivos = (
         db.query(models.DispositivoPush)
@@ -237,12 +465,27 @@ def enviar_notificacion_admin(
         for dispositivo in dispositivos
     ]
 
+    # =====================================
+    # ENVIAR NOTIFICACIÓN INMEDIATA
+    # =====================================
+
+    imagen_firebase = (
+        "https://parroquiaapp.onrender.com" + imagen_url
+        if imagen_url
+        else None
+    )
+
     resultado = enviar_notificaciones_multiples(
         tokens,
         titulo,
         mensaje,
-        destino=destino
+        destino=destino,
+        imagen_url=imagen_firebase
     )
+
+    # =====================================
+    # DESACTIVAR TOKENS INVÁLIDOS
+    # =====================================
 
     if resultado["tokens_invalidos"]:
         (

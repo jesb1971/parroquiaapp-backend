@@ -48,11 +48,13 @@ def enviar_notificacion_dispositivo(
     token: str,
     titulo: str,
     contenido: str,
-    destino: str = "/"
+    destino: str = "/",
+    imagen_url: str | None = None
 ):
     """
     Envía una notificación a un dispositivo
     registrado en Firebase Cloud Messaging.
+    Permite incluir una imagen opcional.
     """
 
     inicializar_firebase()
@@ -60,7 +62,8 @@ def enviar_notificacion_dispositivo(
     mensaje = messaging.Message(
         notification=messaging.Notification(
             title=titulo,
-            body=contenido
+            body=contenido,
+            image=imagen_url
         ),
         data={
             "destino": destino
@@ -79,10 +82,12 @@ def enviar_notificaciones_multiples(
     tokens: list[str],
     titulo: str,
     contenido: str,
-    destino: str = "/"
+    destino: str = "/",
+    imagen_url: str | None = None
 ):
     """
     Envía notificaciones a los dispositivos registrados.
+    Permite incluir una imagen opcional.
     Devuelve los resultados y los tokens que deben darse de baja.
     """
 
@@ -105,7 +110,8 @@ def enviar_notificaciones_multiples(
                 token,
                 titulo,
                 contenido,
-                destino=destino
+                destino=destino,
+                imagen_url=imagen_url
             )
             enviados += 1
 

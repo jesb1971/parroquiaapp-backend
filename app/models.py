@@ -507,3 +507,38 @@ class GrupoParroquial(Base):
     activo = Column(Boolean, default=True, nullable=False)
 
     creado_at = Column(DateTime, default=datetime.utcnow)
+
+# =====================================
+# NOTIFICACIONES GENERALES PROGRAMADAS
+# =====================================
+
+class NotificacionGeneral(Base):
+    __tablename__ = "notificaciones_generales"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    titulo = Column(String(100), nullable=False)
+    mensaje = Column(String(500), nullable=False)
+    destino = Column(String(200), nullable=False, default="/")
+
+    imagen_url = Column(String(500), nullable=True)
+
+    programado_at = Column(DateTime, nullable=False, index=True)
+
+    estado = Column(
+        String(20),
+        nullable=False,
+        default="pendiente"
+    )
+
+    intentos = Column(Integer, nullable=False, default=0)
+
+    iniciado_at = Column(DateTime, nullable=True)
+    enviado_at = Column(DateTime, nullable=True)
+
+    enviados = Column(Integer, nullable=False, default=0)
+    fallidos = Column(Integer, nullable=False, default=0)
+
+    ultimo_error = Column(Text, nullable=True)
+
+    creado_at = Column(DateTime, default=datetime.utcnow)
