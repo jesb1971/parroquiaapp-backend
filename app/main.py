@@ -12,9 +12,11 @@ from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 from slowapi import _rate_limit_exceeded_handler
 from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+
 
 # Base de datos
-from .db import Base, engine, SessionLocal
+from .db import Base, engine, SessionLocal, get_db
 
 # Importar modelos para registrar todas las tablas
 from app.models import *
