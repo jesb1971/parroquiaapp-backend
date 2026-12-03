@@ -628,3 +628,180 @@ def enviar_notificacion_admin(
         "enviados": resultado["enviados"],
         "fallidos": resultado["fallidos"]
     }
+
+# =====================================
+# CANCELAR NOTIFICACIÓN PROGRAMADA
+# =====================================
+
+class CancelacionNotificacionDatos(BaseModel):
+    csrf_token: str = Field(min_length=1)
+    csrf_firma: str = Field(min_length=1)
+
+
+@router.post("/{notificacion_id}/cancelar")
+def cancelar_notificacion_admin(
+    notificacion_id: int,
+    request: Request,
+    datos: CancelacionNotificacionDatos,
+    db: Session = Depends(get_db),
+    admin: bool = Depends(exigir_administrador)
+):
+    comprobar_seguridad_envio(
+        request,
+        datos.csrf_token,
+        datos.csrf_firma
+    )
+
+    actualizadas = (
+        db.query(models.NotificacionGeneral)
+        .filter(
+            models.NotificacionGeneral.id == notificacion_id,
+            models.NotificacionGeneral.estado == "pendiente"
+        )
+        .update(
+            {
+                models.NotificacionGeneral.estado: "cancelada"
+            },
+            synchronize_session=False
+        )
+    )
+
+    db.commit()
+
+    if actualizadas != 1:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "No se puede cancelar esta notificación. "
+                "Puede que ya se haya enviado o esté procesándose."
+            )
+        )
+
+    return {
+        "mensaje": "Notificación cancelada correctamente."
+    }
+
+# =====================================
+# MODIFICAR NOTIFICACIÓN PENDIENTE
+# =====================================
+
+class ModificacionNotificacionDatos(NotificacionDatos):
+    pass
+
+
+@router.put("/{notificacion_id}/modificar")
+def modificar_notificacion_admin(
+    notificacion_id: int,
+    request: Request,
+    datos: ModificacionNotificacionDatos,
+    db: Session = Depends(get_db),
+    admin: bool = Depends(exigir_administrador)
+):
+    comprobar_seguridad_envio(
+        request,
+        datos.csrf_token,
+        datos.csrf_firma
+    )
+
+    if datos.tipo_envio != "programar" or not datos.programado_at:
+        raise HTTPException(
+            status_code=400,
+            detail="La modificación requiere una fecha de envío programada."
+        )
+
+    titulo = datos.titulo.strip()
+    mensaje = datos.mensaje.strip()
+
+    if not titulo or not mensaje:
+        raise HTTPException(
+            status_code=400,
+            detail="El título y el mensaje son obligatorios."
+        )
+
+    fecha_envio = convertir_programacion_utc(datos.programado_at)
+
+    es_actividad = (
+        datos.fecha_actividad is not None
+        or datos.finaliza_at is not None
+    )
+
+    fecha_actividad = None
+    finaliza_at = None
+
+    if es_actividad:
+        if datos.fecha_actividad is None or not datos.finaliza_at:
+            raise HTTPException(
+                status_code=400,
+                detail="Indica la fecha y la finalización de la actividad."
+            )
+
+        fecha_actividad = datos.fecha_actividad
+        finaliza_at = convertir_fecha_actividad_utc(datos.finaliza_at)
+
+        fecha_local_fin = finaliza_at.replace(
+            tzinfo=timezone.utc
+        ).astimezone(ZoneInfo("Atlantic/Canary")).date()
+
+        if fecha_local_fin < fecha_actividad:
+            raise HTTPException(
+                status_code=400,
+                detail="La finalización no puede preceder a la actividad."
+            )
+
+        if fecha_envio >= finaliza_at:
+            raise HTTPException(
+                status_code=400,
+                detail="El envío debe realizarse antes de finalizar la actividad."
+            )
+
+    elif datos.destino not in {"/", "/oracion-del-dia"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Destino no permitido."
+        )
+
+    if datos.imagen_url is not None and not re.fullmatch(
+        r"/media/notificaciones/[0-9a-f]{32}\.(jpg|png|webp)",
+        datos.imagen_url
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="La imagen no es válida."
+        )
+
+    cambios = {
+        models.NotificacionGeneral.titulo: titulo,
+        models.NotificacionGeneral.mensaje: mensaje,
+        models.NotificacionGeneral.programado_at: fecha_envio,
+        models.NotificacionGeneral.imagen_url: datos.imagen_url,
+        models.NotificacionGeneral.fecha_actividad: fecha_actividad,
+        models.NotificacionGeneral.finaliza_at: finaliza_at
+    }
+
+    if es_actividad:
+        cambios[models.NotificacionGeneral.destino] = (
+            f"/actividad/{notificacion_id}"
+        )
+    else:
+        cambios[models.NotificacionGeneral.destino] = datos.destino
+
+    actualizadas = (
+        db.query(models.NotificacionGeneral)
+        .filter(
+            models.NotificacionGeneral.id == notificacion_id,
+            models.NotificacionGeneral.estado == "pendiente"
+        )
+        .update(cambios, synchronize_session=False)
+    )
+
+    db.commit()
+
+    if actualizadas != 1:
+        raise HTTPException(
+            status_code=409,
+            detail="La notificación ya no está pendiente y no puede modificarse."
+        )
+
+    return {
+        "mensaje": "Notificación modificada correctamente."
+    }

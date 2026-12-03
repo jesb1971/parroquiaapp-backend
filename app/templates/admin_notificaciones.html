@@ -30,6 +30,7 @@
         <div id="mensajeEstado" class="oculto rounded-lg px-4 py-3 mb-4" role="alert" aria-live="polite"></div>
 
         <form id="formularioNotificacion">
+			<input type="hidden" id="notificacion_edicion_id" value="">
             <input type="hidden" id="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" id="csrf_firma" value="{{ csrf_firma }}">
 
@@ -91,6 +92,7 @@
 
             <p class="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4">Comprueba todos los datos antes de confirmar: el envío llegará a los dispositivos registrados y activos.</p>
             <button type="submit" id="botonEnviar" class="bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 rounded-xl font-bold w-full">Enviar recordatorio</button>
+            <button type="button" id="botonCancelarEdicion" class="oculto mt-3 w-full border border-gray-400 rounded-xl py-3 font-semibold">Cancelar edición y crear nueva notificación</button>
         </form>
 		
 <div class="mt-8 border-t pt-6">
@@ -105,6 +107,31 @@
 
                     <div class="flex justify-between items-start gap-3">
                         <h3 class="font-bold">{{ n.titulo }}</h3>
+						{% if n.estado == "pendiente" %}
+							<div class="flex gap-2 mt-2">
+								<button
+									type="button"
+									class="btn-modificar bg-blue-700 text-white px-3 py-1 rounded-lg text-sm"
+									data-id="{{ n.id }}"
+									data-titulo="{{ n.titulo|e }}"
+									data-mensaje="{{ n.mensaje|e }}"
+									data-destino="{{ n.destino|e }}"
+									data-imagen="{{ (n.imagen_url or '')|e }}"
+									data-fecha="{{ n.fecha_actividad.isoformat() if n.fecha_actividad else '' }}"
+									data-finaliza="{{ n.finaliza_at.isoformat() if n.finaliza_at else '' }}"
+									data-programado="{{ n.programado_at.isoformat() if n.programado_at else '' }}"
+									data-actividad="{{ 'si' if n.fecha_actividad else 'no' }}">
+									Modificar
+								</button>
+
+								<button
+									type="button"
+									class="btn-cancelar bg-red-700 text-white px-3 py-1 rounded-lg text-sm"
+									data-id="{{ n.id }}">
+									Cancelar
+								</button>
+							</div>
+						{% endif %}
                         <span class="text-sm font-semibold">
                             {{ n.estado }}
                         </span>
@@ -152,45 +179,30 @@
 (function () {
     const formulario = document.getElementById("formularioNotificacion");
     const boton = document.getElementById("botonEnviar");
+    const botonCancelarEdicion = document.getElementById("botonCancelarEdicion");
     const mensajeEstado = document.getElementById("mensajeEstado");
     const imagenInput = document.getElementById("imagen_notificacion");
     const imagenPrevia = document.getElementById("imagenPrevia");
     const programadoInput = document.getElementById("programado_at");
     const bloqueProgramacion = document.getElementById("bloque_programacion");
-    let urlPrevia = null;
-    let enviando = false;
     const bloqueActividad = document.getElementById("bloqueActividad");
     const bloqueDestino = document.getElementById("bloqueDestino");
     const fechaActividadInput = document.getElementById("fecha_actividad");
     const finalizaInput = document.getElementById("finaliza_at");
     const etiquetaImagen = document.getElementById("etiquetaImagen");
+    const idEdicionInput = document.getElementById("notificacion_edicion_id");
+    const tiposNotificacion = document.querySelectorAll('input[name="tipo_notificacion"]');
+    const modosEnvio = document.querySelectorAll('input[name="tipo_envio"]');
+    let urlPrevia = null;
+    let enviando = false;
 
     function esActividad() {
         return document.querySelector('input[name="tipo_notificacion"]:checked').value === "actividad";
     }
 
-    function actualizarTipo() {
-        const actividad = esActividad();
-        bloqueActividad.classList.toggle("oculto", !actividad);
-        bloqueDestino.classList.toggle("oculto", actividad);
-        fechaActividadInput.required = actividad;
-        finalizaInput.required = actividad;
-        imagenInput.required = actividad;
-        etiquetaImagen.textContent = actividad ? "Cartel de la actividad" : "Imagen (opcional)";
-        document.getElementById("tituloSeccion").textContent = actividad ? "Nueva actividad parroquial" : "Nueva notificación general";
-        document.getElementById("descripcionTipo").textContent = actividad
-            ? "El cartel aparecerá desde las 00:00 del día de celebración hasta su finalización."
-            : "Envía un mensaje a los dispositivos registrados sin crear una actividad.";
-        if (!actividad) {
-            fechaActividadInput.value = "";
-            finalizaInput.value = "";
-        }
-        actualizarModo();
+    function modoEnvio() {
+        return document.querySelector('input[name="tipo_envio"]:checked').value;
     }
-
-    document.querySelectorAll('input[name="tipo_notificacion"]').forEach(function (opcion) {
-        opcion.addEventListener("change", actualizarTipo);
-    });
 
     function mostrarMensaje(texto, tipo) {
         mensajeEstado.className = "rounded-lg px-4 py-3 mb-4 " +
@@ -198,21 +210,10 @@
         mensajeEstado.textContent = texto;
     }
 
-    function modoEnvio() {
-        return document.querySelector('input[name="tipo_envio"]:checked').value;
+    function ocultarMensaje() {
+        mensajeEstado.className = "oculto";
+        mensajeEstado.textContent = "";
     }
-
-    function actualizarModo() {
-        const programar = modoEnvio() === "programar";
-        bloqueProgramacion.classList.toggle("oculto", !programar);
-        programadoInput.required = programar;
-        if (!programar) programadoInput.value = "";
-        boton.textContent = programar ? "Programar notificación" : "Enviar notificación";
-    }
-
-    document.querySelectorAll('input[name="tipo_envio"]').forEach(function (opcion) {
-        opcion.addEventListener("change", actualizarModo);
-    });
 
     function limpiarPrevia() {
         if (urlPrevia) URL.revokeObjectURL(urlPrevia);
@@ -227,13 +228,76 @@
             archivo.size > 0 && archivo.size <= 5 * 1024 * 1024;
     }
 
+    function actualizarModo() {
+        const programar = modoEnvio() === "programar";
+        bloqueProgramacion.classList.toggle("oculto", !programar);
+        programadoInput.required = programar;
+        if (!programar) programadoInput.value = "";
+        boton.textContent = idEdicionInput.value
+            ? "Guardar modificaciones"
+            : (programar ? "Programar notificación" : "Enviar notificación");
+    }
+
+    function actualizarTipo() {
+        const actividad = esActividad();
+        bloqueActividad.classList.toggle("oculto", !actividad);
+        bloqueDestino.classList.toggle("oculto", actividad);
+        fechaActividadInput.required = actividad;
+        finalizaInput.required = actividad;
+        imagenInput.required = actividad && !imagenInput.dataset.imagenActual;
+        etiquetaImagen.textContent = actividad ? "Cartel de la actividad" : "Imagen (opcional)";
+        document.getElementById("tituloSeccion").textContent = idEdicionInput.value
+            ? "Modificar notificación"
+            : (actividad ? "Nueva actividad parroquial" : "Nueva notificación general");
+        document.getElementById("descripcionTipo").textContent = actividad
+            ? "El cartel aparecerá desde las 00:00 del día de celebración hasta su finalización."
+            : "Envía un mensaje a los dispositivos registrados sin crear una actividad.";
+        if (!actividad) {
+            fechaActividadInput.value = "";
+            finalizaInput.value = "";
+        }
+        actualizarModo();
+    }
+
+    function limpiarEdicion() {
+        idEdicionInput.value = "";
+        formulario.reset();
+        imagenInput.value = "";
+        delete imagenInput.dataset.imagenActual;
+        limpiarPrevia();
+        tiposNotificacion.forEach(opcion => { opcion.disabled = false; });
+        modosEnvio.forEach(opcion => { opcion.disabled = false; });
+        botonCancelarEdicion.classList.add("oculto");
+        actualizarTipo();
+    }
+
+    // Las fechas de la BD son UTC sin sufijo; los campos datetime-local usan Canarias.
+    function fechaUTCaCanarias(valor) {
+        if (!valor) return "";
+        const fecha = new Date(valor.replace(" ", "T").replace(/Z?$/, "Z"));
+        if (Number.isNaN(fecha.getTime())) return "";
+        const partes = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Atlantic/Canary", year: "numeric", month: "2-digit",
+            day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        }).formatToParts(fecha);
+        const parte = tipo => partes.find(p => p.type === tipo)?.value || "";
+        return `${parte("year")}-${parte("month")}-${parte("day")}T${parte("hour")}:${parte("minute")}`;
+    }
+
+    tiposNotificacion.forEach(opcion => opcion.addEventListener("change", actualizarTipo));
+    modosEnvio.forEach(opcion => opcion.addEventListener("change", actualizarModo));
+    botonCancelarEdicion.addEventListener("click", function () {
+        limpiarEdicion();
+        ocultarMensaje();
+    });
+
     imagenInput.addEventListener("change", function () {
         limpiarPrevia();
         const archivo = imagenInput.files[0];
         if (!archivo) return;
         if (!validarImagen(archivo)) {
             imagenInput.value = "";
-            mostrarMensaje("Selecciona un cartel JPG, PNG o WebP de hasta 5 MB.", "error");
+            mostrarMensaje("Selecciona una imagen JPG, PNG o WebP de hasta 5 MB.", "error");
             return;
         }
         urlPrevia = URL.createObjectURL(archivo);
@@ -251,10 +315,48 @@
         return datos;
     }
 
+    document.querySelectorAll(".btn-modificar").forEach(function (control) {
+        control.addEventListener("click", function () {
+            const d = this.dataset;
+            if (!d.id || !d.programado) {
+                mostrarMensaje("No se pueden recuperar los datos de esta notificación.", "error");
+                return;
+            }
+            limpiarEdicion();
+            idEdicionInput.value = d.id;
+            document.getElementById("titulo").value = d.titulo || "";
+            document.getElementById("mensaje").value = d.mensaje || "";
+            imagenInput.dataset.imagenActual = d.imagen || "";
+            const actividad = d.actividad === "si";
+            document.querySelector(`input[name="tipo_notificacion"][value="${actividad ? "actividad" : "general"}"]`).checked = true;
+            document.querySelector('input[name="tipo_envio"][value="programar"]').checked = true;
+            actualizarTipo();
+            if (actividad) {
+                fechaActividadInput.value = d.fecha || "";
+                finalizaInput.value = fechaUTCaCanarias(d.finaliza);
+            } else {
+                const destino = document.querySelector(`input[name="destino"][value="${d.destino === "/oracion-del-dia" ? "/oracion-del-dia" : "/"}"]`);
+                if (destino) destino.checked = true;
+            }
+            programadoInput.value = fechaUTCaCanarias(d.programado);
+            if (d.imagen) {
+                imagenPrevia.src = d.imagen;
+                imagenPrevia.classList.remove("oculto");
+            }
+            // No convertir una actividad en general ni programar un envío inmediato al editar.
+            tiposNotificacion.forEach(opcion => { opcion.disabled = true; });
+            modosEnvio.forEach(opcion => { opcion.disabled = true; });
+            botonCancelarEdicion.classList.remove("oculto");
+            actualizarModo();
+            ocultarMensaje();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+    });
+
     formulario.addEventListener("submit", async function (evento) {
         evento.preventDefault();
         if (enviando) return;
-
+        const idEdicion = idEdicionInput.value;
         const titulo = document.getElementById("titulo").value.trim();
         const mensaje = document.getElementById("mensaje").value.trim();
         const actividad = esActividad();
@@ -266,8 +368,10 @@
         const csrf_token = document.getElementById("csrf_token").value;
         const csrf_firma = document.getElementById("csrf_firma").value;
         const archivo = imagenInput.files[0];
+        const imagenExistente = idEdicion ? imagenInput.dataset.imagenActual || null : null;
 
-        if (!titulo || !mensaje || (actividad && (!fecha_actividad || !finaliza_at || !validarImagen(archivo))) || (archivo && !validarImagen(archivo))) {
+        if (!titulo || !mensaje || (archivo && !validarImagen(archivo)) ||
+            (actividad && (!fecha_actividad || !finaliza_at || (!archivo && !imagenExistente)))) {
             mostrarMensaje("Revisa los campos obligatorios y el formato de la imagen.", "error");
             return;
         }
@@ -275,28 +379,25 @@
             mostrarMensaje("La finalización no puede ser anterior a la fecha de celebración.", "error");
             return;
         }
-        if (tipo_envio === "programar" && !programado_at) {
-            mostrarMensaje("Selecciona la fecha y hora del envío.", "error");
-            return;
-        }
-        if (tipo_envio === "programar" && new Date(programado_at).getTime() <= Date.now()) {
-            mostrarMensaje("La fecha de envío debe ser futura.", "error");
+        if (tipo_envio === "programar" && (!programado_at || new Date(programado_at).getTime() <= Date.now())) {
+            mostrarMensaje("Selecciona una fecha de envío futura.", "error");
             return;
         }
         if (actividad && tipo_envio === "programar" && programado_at >= finaliza_at) {
             mostrarMensaje("El recordatorio debe enviarse antes de finalizar la actividad.", "error");
             return;
         }
-
-        const pregunta = tipo_envio === "programar"
-            ? "¿Confirmas la programación de esta notificación para los feligreses?"
-            : "¿Confirmas el envío inmediato de esta notificación a los feligreses?";
+        const pregunta = idEdicion
+            ? "¿Confirmas que deseas guardar los cambios de esta notificación pendiente?"
+            : (tipo_envio === "programar"
+                ? "¿Confirmas la programación de esta notificación para los feligreses?"
+                : "¿Confirmas el envío inmediato de esta notificación a los feligreses?");
         if (!window.confirm(pregunta)) return;
 
         enviando = true;
         boton.disabled = true;
         try {
-            let imagen_url = null;
+            let imagen_url = imagenExistente;
             if (archivo) {
                 boton.textContent = "Subiendo imagen...";
                 const formularioImagen = new FormData();
@@ -310,40 +411,66 @@
                 if (!imagen.imagen_url) throw new Error("No se recibió la dirección de la imagen.");
                 imagen_url = imagen.imagen_url;
             }
-
-            boton.textContent = tipo_envio === "programar" ? "Programando..." : "Enviando...";
-            const respuesta = await fetch("/notificaciones/enviar", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    titulo, mensaje, destino, tipo_envio, programado_at,
-                    fecha_actividad, finaliza_at, imagen_url,
-                    csrf_token, csrf_firma
-                })
-            });
+            boton.textContent = idEdicion ? "Guardando cambios..." :
+                (tipo_envio === "programar" ? "Programando..." : "Enviando...");
+            const respuesta = await fetch(
+                idEdicion ? `/notificaciones/${encodeURIComponent(idEdicion)}/modificar` : "/notificaciones/enviar",
+                {
+                    method: idEdicion ? "PUT" : "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        titulo, mensaje, destino, tipo_envio, programado_at,
+                        fecha_actividad, finaliza_at, imagen_url, csrf_token, csrf_firma
+                    })
+                }
+            );
             const resultado = await leerRespuesta(respuesta);
-            if (resultado.programada) {
-                mostrarMensaje(resultado.mensaje || "Recordatorio programado correctamente.", "exito");
-            } else {
-                mostrarMensaje(
-                    (resultado.mensaje || "Proceso finalizado.") +
-                    " Enviados: " + (resultado.enviados ?? 0) +
-                    ". Fallidos: " + (resultado.fallidos ?? 0) + ".", "exito"
-                );
+            if (idEdicion) {
+                window.alert(resultado.mensaje || "Notificación modificada correctamente.");
+                window.location.reload();
+                return;
             }
-            if (resultado.programada || (resultado.enviados ?? 0) > 0) {
-                formulario.reset();
-                limpiarPrevia();
-                actualizarTipo();
+            if (resultado.programada) {
+                mostrarMensaje(resultado.mensaje || "Notificación programada correctamente.", "exito");
+                limpiarEdicion();
+            } else {
+                mostrarMensaje((resultado.mensaje || "Proceso finalizado.") +
+                    " Enviados: " + (resultado.enviados ?? 0) +
+                    ". Fallidos: " + (resultado.fallidos ?? 0) + ".", "exito");
+                if ((resultado.enviados ?? 0) > 0) limpiarEdicion();
             }
         } catch (error) {
-            mostrarMensaje("Error: " + (error.message || "No se pudo guardar el recordatorio."), "error");
+            mostrarMensaje("Error: " + (error.message || "No se pudo completar la operación."), "error");
         } finally {
             enviando = false;
             boton.disabled = false;
             actualizarModo();
         }
+    });
+
+    document.querySelectorAll(".btn-cancelar").forEach(function (control) {
+        control.addEventListener("click", async function () {
+            const id = this.dataset.id;
+            if (!id || !window.confirm("¿Confirmas que deseas cancelar esta notificación pendiente? No se enviará.")) return;
+            this.disabled = true;
+            try {
+                const respuesta = await fetch(`/notificaciones/${encodeURIComponent(id)}/cancelar`, {
+                    method: "POST", credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        csrf_token: document.getElementById("csrf_token").value,
+                        csrf_firma: document.getElementById("csrf_firma").value
+                    })
+                });
+                const resultado = await leerRespuesta(respuesta);
+                window.alert(resultado.mensaje || "Notificación cancelada correctamente.");
+                window.location.reload();
+            } catch (error) {
+                mostrarMensaje("Error: " + (error.message || "No se pudo cancelar."), "error");
+                this.disabled = false;
+            }
+        });
     });
 
     actualizarTipo();
