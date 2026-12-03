@@ -20,6 +20,7 @@ from .db import Base, engine, SessionLocal, get_db
 
 # Importar modelos para registrar todas las tablas
 from app.models import *
+from . import models
 
 # Routers
 from app.routers import (
