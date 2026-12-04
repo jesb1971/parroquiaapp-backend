@@ -94,6 +94,14 @@
            class="form-control"
            accept="image/jpeg,image/png,image/webp">
 
+		<!-- VISTA PREVIA DE LA IMAGEN -->
+		<div id="contenedorVistaPrevia" class="mt-3 d-none">
+			<img id="vistaPreviaImagen"
+				alt="Vista previa de la imagen del aviso"
+				class="img-fluid rounded border"
+				style="max-height: 250px; object-fit: contain;">
+		</div>
+
     <div class="form-text">
         Puedes adjuntar una imagen JPG, PNG o WebP.
         Tamaño máximo: 5 MB.
@@ -198,6 +206,43 @@
 </div>
 
 <script>
+
+// =====================================
+// VISTA PREVIA DE LA IMAGEN DEL AVISO
+// =====================================
+const imagenAvisoInput = document.getElementById("imagenAviso");
+const contenedorVistaPrevia = document.getElementById("contenedorVistaPrevia");
+const vistaPreviaImagen = document.getElementById("vistaPreviaImagen");
+
+imagenAvisoInput.addEventListener("change", function () {
+    const archivo = this.files[0];
+
+    if (!archivo) {
+        vistaPreviaImagen.removeAttribute("src");
+        contenedorVistaPrevia.classList.add("d-none");
+        return;
+    }
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(archivo.type)) {
+        this.value = "";
+        vistaPreviaImagen.removeAttribute("src");
+        contenedorVistaPrevia.classList.add("d-none");
+        mostrarMensaje("Selecciona una imagen JPG, PNG o WebP.", "warning");
+        return;
+    }
+
+    if (archivo.size > 5 * 1024 * 1024) {
+        this.value = "";
+        vistaPreviaImagen.removeAttribute("src");
+        contenedorVistaPrevia.classList.add("d-none");
+        mostrarMensaje("La imagen no puede superar los 5 MB.", "warning");
+        return;
+    }
+
+    vistaPreviaImagen.src = URL.createObjectURL(archivo);
+    contenedorVistaPrevia.classList.remove("d-none");
+});
+
 const API_URL = "/avisos/";
 
 
@@ -563,6 +608,8 @@ function iniciarEdicion(id) {
     // La imagen existente se conserva en aviso.imagen_url
     // y guardarAviso() la mantendrá si no se elige otra.
     document.getElementById("imagenAviso").value = "";
+	vistaPreviaImagen.removeAttribute("src");
+	contenedorVistaPrevia.classList.add("d-none");
 
     // =====================================
     // RECUPERAR FECHA PROGRAMADA
@@ -650,8 +697,10 @@ function cancelarEdicion() {
     // Limpiar la fecha de programación.
     document.getElementById("programado_at").value = "";
 
-    // Limpiar la imagen seleccionada.
-    document.getElementById("imagenAviso").value = "";
+    // Limpiar la imagen seleccionada y su vista previa.
+	document.getElementById("imagenAviso").value = "";
+	vistaPreviaImagen.removeAttribute("src");
+	contenedorVistaPrevia.classList.add("d-none");
 
     // Restablecer el modo de publicación.
     publicarAhora.checked = true;
