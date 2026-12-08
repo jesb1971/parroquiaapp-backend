@@ -461,7 +461,8 @@ def app_home(request: Request):
             db.query(NotificacionGeneral)
             .filter(
                 NotificacionGeneral.fecha_actividad <= hoy_canarias,
-                NotificacionGeneral.finaliza_at > instante
+                NotificacionGeneral.finaliza_at > instante,
+                NotificacionGeneral.estado == "enviada"
             )
             .order_by(
                 NotificacionGeneral.fecha_actividad.asc(),
