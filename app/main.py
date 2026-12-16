@@ -462,7 +462,7 @@ def app_home(request: Request):
             .filter(
                 NotificacionGeneral.fecha_actividad <= hoy_canarias,
                 NotificacionGeneral.finaliza_at > instante,
-                NotificacionGeneral.estado.in_(["pendiente", "enviada"])
+                NotificacionGeneral.estado.in_(["pendiente", "enviada", "parcial"])
             )
             .order_by(
                 NotificacionGeneral.fecha_actividad.asc(),
