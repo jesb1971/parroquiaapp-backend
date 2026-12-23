@@ -405,7 +405,7 @@ def app_home(request: Request):
             db.query(Noticia)
             .filter(Noticia.es_permanente == True)
             .order_by(Noticia.id.asc())
-            .limit(3)
+            .limit(4)
             .all()
         )
 
