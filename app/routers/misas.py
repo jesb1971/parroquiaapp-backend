@@ -96,6 +96,15 @@ def obtener_liturgia(fecha: datetime, db: Session):
         models.FiestaParroquia.parroquia_id == PARROQUIA_ID
     ).first()
 
+    # Vigilia de la Natividad del Señor
+    # El 24 de diciembre, desde las 18:00
+    if fecha.month == 12 and fecha.day == 24 and fecha.hour >= 18:
+        return {
+            "tiempo": "navidad",
+            "color": "blanco",
+            "celebracion": "Vigilia de la Natividad del Señor"
+        }
+    
     # Color especial de la Inmaculada Concepción en España
     if fecha.month == 12 and fecha.day == 8:
         return {
