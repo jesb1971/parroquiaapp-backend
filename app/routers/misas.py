@@ -90,200 +90,132 @@ def cargar_calendario(
 # 🧠 LITURGIA
 # =========================
 def obtener_liturgia(fecha: datetime, db: Session):
+    """Liturgia del calendario romano en España, con fiestas parroquiales registradas."""
+    def resultado(tiempo, color, celebracion):
+        return {"tiempo": tiempo, "color": color, "celebracion": celebracion}
 
     fiesta = db.query(models.FiestaParroquia).filter(
         models.FiestaParroquia.fecha == fecha.date(),
         models.FiestaParroquia.parroquia_id == PARROQUIA_ID
     ).first()
 
-    # Vigilia de la Natividad del Señor
-    # El 24 de diciembre, desde las 18:00
-    if fecha.month == 12 and fecha.day == 24 and fecha.hour >= 18:
-        return {
-            "tiempo": "navidad",
-            "color": "blanco",
-            "celebracion": "Vigilia de la Natividad del Señor"
-        }
-    
-    # Color especial de la Inmaculada Concepción en España
-    if fecha.month == 12 and fecha.day == 8:
-        return {
-            "tiempo": "solemnidad",
-            "color": "celeste",
-            "celebracion": fiesta.nombre if fiesta else "Inmaculada Concepción de la Virgen María"
-        }
-
-    if fiesta:
-        return {
-            "tiempo": "calendario",
-            "color": fiesta.color,
-            "celebracion": fiesta.nombre
-        }
-
     year = fecha.year
-    pascua = calcular_pascua(year)
-
-    nombres_dias = [
-        "Lunes", "Martes", "Miércoles",
-        "Jueves", "Viernes", "Sábado", "Domingo"
-    ]
-
+    dia = fecha.date()
     dia_semana = fecha.weekday()
-
-    # =========================
-    # FECHAS LITÚRGICAS
-    # =========================
-    miercoles_ceniza = pascua - timedelta(days=46)
+    nombres_dias = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+    pascua = calcular_pascua(year).date()
+    ceniza = pascua - timedelta(days=46)
+    ramos = pascua - timedelta(days=7)
     pentecostes = pascua + timedelta(days=49)
-    inicio_ordinario_post = pentecostes + timedelta(days=1)
+    navidad = datetime(year, 12, 25).date()
+    adviento = navidad - timedelta(days=((navidad.weekday() + 1) % 7) + 21)
+    epifania = datetime(year, 1, 6).date()
+    bautismo = epifania + timedelta(days=1 if epifania.weekday() == 6 else (6 - epifania.weekday()) % 7)
+    inicio_ordinario = bautismo + timedelta(days=1)
 
-    # Cuarto domingo anterior a Navidad
-    navidad = datetime(year, 12, 25)
-    domingo_anterior_navidad = navidad - timedelta(
-        days=(navidad.weekday() + 1) % 7
-    )
+    # La misa vespertina del 24 de diciembre es la Vigilia de Navidad.
+    if fecha.month == 12 and fecha.day == 24 and fecha.hour >= 18:
+        return resultado("navidad", "blanco", "Vigilia de la Natividad del Señor")
 
-    primer_domingo_adviento = domingo_anterior_navidad - timedelta(days=21)
+    # Excepciones litúrgicas conocidas, anteriores a las fiestas locales cargadas.
+    if dia == pascua:
+        return resultado("pascua", "blanco", "Domingo de Pascua de la Resurrección del Señor")
+    if dia == pascua - timedelta(days=2):
+        return resultado("triduo", "rojo", "Viernes Santo de la Pasión del Señor")
+    if dia == pascua - timedelta(days=3):
+        return resultado("triduo", "blanco", "Jueves Santo de la Cena del Señor")
+    if dia == ramos:
+        return resultado("cuaresma", "rojo", "Domingo de Ramos en la Pasión del Señor")
+    if dia == ceniza:
+        return resultado("cuaresma", "morado", "Miércoles de Ceniza")
+    if dia == pentecostes:
+        return resultado("pascua", "rojo", "Domingo de Pentecostés")
+    if dia == pascua + timedelta(days=42):
+        return resultado("pascua", "blanco", "Ascensión del Señor")
+    if dia == pentecostes + timedelta(days=7):
+        return resultado("ordinario", "blanco", "Santísima Trinidad")
+    if dia == pentecostes + timedelta(days=14):
+        return resultado("ordinario", "blanco", "Santísimo Cuerpo y Sangre de Cristo")
+    if dia == pentecostes + timedelta(days=19):
+        return resultado("ordinario", "blanco", "Sagrado Corazón de Jesús")
+    if dia == adviento - timedelta(days=7):
+        return resultado("ordinario", "blanco", "Nuestro Señor Jesucristo, Rey del Universo")
+    if dia == navidad:
+        return resultado("navidad", "blanco", "Natividad del Señor")
+    if fecha.month == 1 and fecha.day == 1:
+        return resultado("navidad", "blanco", "Santa María, Madre de Dios")
+    if fecha.month == 1 and fecha.day == 6:
+        return resultado("navidad", "blanco", "Epifanía del Señor")
+    if dia == bautismo:
+        return resultado("navidad", "blanco", "Bautismo del Señor")
+    if fecha.month == 12 and (26 <= fecha.day <= 31):
+        sagrada_familia = (dia_semana == 6 or (fecha.day == 30 and navidad.weekday() == 6))
+        if sagrada_familia:
+            return resultado("navidad", "blanco", "Sagrada Familia de Jesús, María y José")
+    if fecha.month == 12 and fecha.day == 8:
+        return resultado("solemnidad", "celeste", fiesta.nombre if fiesta else "Inmaculada Concepción de la Virgen María")
 
-    # =========================
-    # ADVIENTO
-    # =========================
-    if primer_domingo_adviento <= fecha < navidad:
+    # Las celebraciones propias cargadas conservan su nombre y color.
+    if fiesta:
+        return resultado("calendario", fiesta.color, fiesta.nombre)
 
-        dias_adviento = (fecha.date() - primer_domingo_adviento.date()).days
-        semana = (dias_adviento // 7) + 1
-
-        semana_romana = numero_romano(semana)
-
-        # III Domingo de Adviento: Gaudete
-        color = "morado"
-
-        if semana == 3 and dia_semana == 6:
-            color = "rosa"
-
+    if adviento <= dia < navidad:
+        semana = ((dia - adviento).days // 7) + 1
+        color = "rosa" if semana == 3 and dia_semana == 6 else "morado"
         if dia_semana == 6:
-            celebracion = f"{semana_romana} Domingo de Adviento"
+            nombre = f"{numero_romano(semana)} Domingo de Adviento"
+        elif fecha.month == 12 and fecha.day >= 17:
+            nombre = f"Feria de Adviento del {fecha.day} de diciembre"
         else:
-            celebracion = (
-                f"{nombres_dias[dia_semana]} "
-                f"de la {semana_romana} Semana de Adviento"
-            )
+            nombre = f"{nombres_dias[dia_semana]} de la {numero_romano(semana)} Semana de Adviento"
+        return resultado("adviento", color, nombre)
 
-        # Del 17 al 24 de diciembre
-        if fecha.month == 12 and fecha.day >= 17:
-            if dia_semana != 6:
-                celebracion = f"Feria de Adviento del {fecha.day} de diciembre"
+    if fecha.month == 12 and fecha.day >= 26:
+        color = "rojo" if fecha.day in (26, 28) else "blanco"
+        return resultado("navidad", color, f"{nombres_dias[dia_semana]} de la Octava de Navidad")
+    if fecha.month == 1 and dia < bautismo:
+        if dia_semana == 6:
+            return resultado("navidad", "blanco", "II Domingo después de Navidad")
+        return resultado("navidad", "blanco", f"{nombres_dias[dia_semana]} del Tiempo de Navidad")
 
-        return {
-            "tiempo": "adviento",
-            "color": color,
-            "celebracion": celebracion
-        }
+    if inicio_ordinario <= dia < ceniza:
+        semana = 1 + (dia - inicio_ordinario).days // 7
+        if dia_semana == 6:
+            return resultado("ordinario", "verde", f"{numero_romano(semana + 1)} Domingo del Tiempo Ordinario")
+        return resultado("ordinario", "verde", f"{nombres_dias[dia_semana]} de la {numero_romano(semana)} Semana del Tiempo Ordinario")
 
-    # =========================
-    # NAVIDAD
-    # =========================
-    if fecha.month == 12 and fecha.day >= 25:
+    if ceniza <= dia < pascua:
+        if dia >= ramos:
+            nombre = f"{nombres_dias[dia_semana]} Santo" if dia > ramos else "Domingo de Ramos"
+            return resultado("semana_santa", "morado", nombre)
+        primer_domingo = ceniza + timedelta(days=4)
+        if dia < primer_domingo:
+            return resultado("cuaresma", "morado", f"{nombres_dias[dia_semana]} después de Ceniza")
+        semana = 1 + (dia - primer_domingo).days // 7
+        color = "rosa" if semana == 4 and dia_semana == 6 else "morado"
+        if dia_semana == 6:
+            return resultado("cuaresma", color, f"{numero_romano(semana)} Domingo de Cuaresma")
+        return resultado("cuaresma", color, f"{nombres_dias[dia_semana]} de la {numero_romano(semana)} Semana de Cuaresma")
 
-        if fecha.day == 25:
-            celebracion = "Natividad del Señor"
-        else:
-            celebracion = (
-                f"{nombres_dias[dia_semana]} "
-                "de la Octava de Navidad"
-            )
+    if pascua < dia < pentecostes:
+        dias_pascua = (dia - pascua).days
+        semana = dias_pascua // 7 + 1
+        if dias_pascua <= 6:
+            return resultado("pascua", "blanco", f"{nombres_dias[dia_semana]} de la Octava de Pascua")
+        if dia_semana == 6:
+            return resultado("pascua", "blanco", f"{numero_romano(semana)} Domingo de Pascua")
+        return resultado("pascua", "blanco", f"{nombres_dias[dia_semana]} de la {numero_romano(semana)} Semana de Pascua")
 
-        return {
-            "tiempo": "navidad",
-            "color": "blanco",
-            "celebracion": celebracion
-        }
+    # El tramo posterior a Pentecostés se numera hacia atrás desde la semana XXXIV.
+    if pentecostes < dia < adviento:
+        ultimo_sabado = adviento - timedelta(days=1)
+        semana = 34 - ((ultimo_sabado - dia).days // 7)
+        if dia_semana == 6:
+            return resultado("ordinario", "verde", f"{numero_romano(semana)} Domingo del Tiempo Ordinario")
+        return resultado("ordinario", "verde", f"{nombres_dias[dia_semana]} de la {numero_romano(semana)} Semana del Tiempo Ordinario")
 
-    # =========================
-    # CUARESMA
-    # =========================
-    if miercoles_ceniza <= fecha < pascua:
-        return {
-            "tiempo": "cuaresma",
-            "color": "morado",
-            "celebracion": f"{nombres_dias[dia_semana]} de Cuaresma"
-        }
+    return resultado("ordinario", "verde", f"{nombres_dias[dia_semana]} del Tiempo Ordinario")
 
-    dias = (fecha - pascua).days
-
-    # =========================
-    # PASCUA
-    # =========================
-    if dias == 0:
-        return {
-            "tiempo": "pascua",
-            "color": "blanco",
-            "celebracion": "Domingo de Pascua"
-        }
-
-    if 1 <= dias <= 6:
-        nombres = [
-            "Lunes de la Octava de Pascua",
-            "Martes de la Octava de Pascua",
-            "Miércoles de la Octava de Pascua",
-            "Jueves de la Octava de Pascua",
-            "Viernes de la Octava de Pascua",
-            "Sábado de la Octava de Pascua",
-        ]
-
-        return {
-            "tiempo": "pascua",
-            "color": "blanco",
-            "celebracion": nombres[dias - 1]
-        }
-
-    domingos = {
-        7: "II Domingo de Pascua",
-        14: "III Domingo de Pascua",
-        21: "IV Domingo de Pascua",
-        28: "V Domingo de Pascua",
-        35: "VI Domingo de Pascua",
-        42: "VII Domingo de Pascua",
-        49: "Domingo de Pentecostés"
-    }
-
-    if dia_semana == 6 and dias in domingos:
-        return {
-            "tiempo": "pascua",
-            "color": "blanco",
-            "celebracion": domingos[dias]
-        }
-
-    if 0 < dias <= 49:
-        semana = ((dias - 7) // 7) + 2
-
-        return {
-            "tiempo": "pascua",
-            "color": "blanco",
-            "celebracion": (
-                f"{nombres_dias[dia_semana]} "
-                f"de la {numero_romano(semana)} Semana de Pascua"
-            )
-        }
-
-    # =========================
-    # TIEMPO ORDINARIO
-    # =========================
-    dias_post = (fecha - inicio_ordinario_post).days
-    semana = 8 + (dias_post // 7)
-
-    if dia_semana == 6:
-        semana += 1
-
-    return {
-        "tiempo": "ordinario",
-        "color": "verde",
-        "celebracion": (
-            f"{nombres_dias[dia_semana]} "
-            f"de la {numero_romano(semana)} "
-            "Semana del Tiempo Ordinario"
-        )
-    }
 
 # =========================
 # 📋 LISTAR MISAS VIGENTES
