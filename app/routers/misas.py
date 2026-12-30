@@ -240,6 +240,14 @@ def listar_misas(db: Session = Depends(get_db)):
     for misa in misas:
 
         fecha_liturgica = misa.fecha
+        
+        # Misa vespertina de Santa María, Madre de Dios
+        if (
+            misa.fecha.month == 12
+            and misa.fecha.day == 31
+            and misa.fecha.hour >= 18
+        ):
+            fecha_liturgica = misa.fecha + timedelta(days=1)
 
         # Liturgia del domingo para las misas de víspera
         if misa.fecha.weekday() == 5 and misa.fecha.hour >= 19:
